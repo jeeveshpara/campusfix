@@ -20,3 +20,5 @@ pubspec_overrides.yaml
 
 # Local GitHub Actions templates are not part of this repository.
 .github/workflows/
+
+/hello_serverpod_server/config/passwords.yaml
