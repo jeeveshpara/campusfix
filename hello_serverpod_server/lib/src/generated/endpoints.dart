@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
+import '../campus_issues/campus_issue_endpoint.dart' as _in79npos;
 import '../ideas/idea_endpoint.dart' as _i4cjlrah;
 
 class Endpoints extends _is.EndpointDispatch {
@@ -22,6 +23,12 @@ class Endpoints extends _is.EndpointDispatch {
   @override
   void initializeOwnEndpoints(_is.Server server) {
     var endpoints = <String, _is.Endpoint>{
+      'campusIssue': _in79npos.CampusIssueEndpoint()
+        ..initialize(
+          server,
+          'campusIssue',
+          null,
+        ),
       'idea': _i4cjlrah.IdeaEndpoint()
         ..initialize(
           server,
@@ -29,6 +36,61 @@ class Endpoints extends _is.EndpointDispatch {
           null,
         ),
     };
+    connectors['campusIssue'] = _is.EndpointConnector(
+      name: 'campusIssue',
+      endpoint: endpoints['campusIssue']!,
+      methodConnectors: {
+        'create': _is.MethodConnector(
+          name: 'create',
+          params: {
+            'title': _is.ParameterDescription(
+              name: 'title',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'description': _is.ParameterDescription(
+              name: 'description',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'category': _is.ParameterDescription(
+              name: 'category',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'location': _is.ParameterDescription(
+              name: 'location',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['campusIssue'] as _in79npos.CampusIssueEndpoint)
+                      .create(
+                        session,
+                        params['title'],
+                        params['description'],
+                        params['category'],
+                        params['location'],
+                      ),
+        ),
+        'list': _is.MethodConnector(
+          name: 'list',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['campusIssue'] as _in79npos.CampusIssueEndpoint)
+                      .list(session),
+        ),
+      },
+    );
     connectors['idea'] = _is.EndpointConnector(
       name: 'idea',
       endpoint: endpoints['idea']!,

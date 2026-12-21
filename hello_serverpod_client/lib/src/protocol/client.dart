@@ -11,11 +11,44 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+import 'package:hello_serverpod_client/src/protocol/campus_issues/campus_issue.dart'
+    as _i1au6o95;
 import 'package:hello_serverpod_client/src/protocol/ideas/idea.dart'
     as _iygbz4re;
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'protocol.dart' as _il2as5qe;
+
+/// {@category Endpoint}
+class EndpointCampusIssue extends _isc.EndpointRef {
+  EndpointCampusIssue(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'campusIssue';
+
+  _ida.Future<_i1au6o95.CampusIssue> create(
+    String title,
+    String description,
+    String category,
+    String location,
+  ) => caller.callServerEndpoint<_i1au6o95.CampusIssue>(
+    'campusIssue',
+    'create',
+    {
+      'title': title,
+      'description': description,
+      'category': category,
+      'location': location,
+    },
+  );
+
+  _ida.Future<List<_i1au6o95.CampusIssue>> list() =>
+      caller.callServerEndpoint<List<_i1au6o95.CampusIssue>>(
+        'campusIssue',
+        'list',
+        {},
+      );
+}
 
 /// A small database-backed API for collecting and discovering project ideas.
 /// {@category Endpoint}
@@ -83,10 +116,15 @@ class Client extends _isc.ServerpodClientShared {
          httpClientOverride: httpClientOverride,
        );
 
+  late final EndpointCampusIssue campusIssue = EndpointCampusIssue(this);
+
   late final EndpointIdea idea = EndpointIdea(this);
 
   @override
-  Map<String, _isc.EndpointRef> get endpointRefLookup => {'idea': idea};
+  Map<String, _isc.EndpointRef> get endpointRefLookup => {
+    'campusIssue': campusIssue,
+    'idea': idea,
+  };
 
   @override
   Map<String, _isc.ModuleEndpointCaller> get moduleLookup => {};

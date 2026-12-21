@@ -11,10 +11,14 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:hello_serverpod_client/src/protocol/campus_issues/campus_issue.dart'
+    as _i1au6o95;
 import 'package:hello_serverpod_client/src/protocol/ideas/idea.dart'
     as _iygbz4re;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'campus_issues/campus_issue.dart' as _ieytros6;
 import 'ideas/idea.dart' as _it64ixt2;
+export 'campus_issues/campus_issue.dart';
 export 'ideas/idea.dart';
 export 'client.dart';
 
@@ -31,12 +35,18 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
+          _isc.getType<_ieytros6.CampusIssue>,
           _isc.getType<_it64ixt2.Idea>,
+          _isc.getType<_ieytros6.CampusIssue?>,
           _isc.getType<_it64ixt2.Idea?>,
+          _isc.getType<List<_i1au6o95.CampusIssue>>,
           _isc.getType<List<_iygbz4re.Idea>>,
         ],
         modules: const [],
-        classNames: const ['Idea'],
+        classNames: const [
+          'CampusIssue',
+          'Idea',
+        ],
       );
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -63,11 +73,23 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
+    if (t == _ieytros6.CampusIssue) {
+      return _ieytros6.CampusIssue.fromJson(data) as T;
+    }
     if (t == _it64ixt2.Idea) {
       return _it64ixt2.Idea.fromJson(data) as T;
     }
+    if (t == _isc.getType<_ieytros6.CampusIssue?>()) {
+      return (data != null ? _ieytros6.CampusIssue.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_it64ixt2.Idea?>()) {
       return (data != null ? _it64ixt2.Idea.fromJson(data) : null) as T;
+    }
+    if (t == List<_i1au6o95.CampusIssue>) {
+      return (data as List)
+              .map((e) => deserialize<_i1au6o95.CampusIssue>(e))
+              .toList()
+          as T;
     }
     if (t == List<_iygbz4re.Idea>) {
       return (data as List).map((e) => deserialize<_iygbz4re.Idea>(e)).toList()
@@ -78,6 +100,7 @@ class Protocol extends _isc.SerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _ieytros6.CampusIssue => 'CampusIssue',
       _it64ixt2.Idea => 'Idea',
       _ => null,
     };
@@ -96,6 +119,8 @@ class Protocol extends _isc.SerializationManager
     }
 
     switch (data) {
+      case _ieytros6.CampusIssue():
+        return 'CampusIssue';
       case _it64ixt2.Idea():
         return 'Idea';
     }
@@ -107,6 +132,9 @@ class Protocol extends _isc.SerializationManager
     var dataClassName = data['className'];
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
+    }
+    if (dataClassName == 'CampusIssue') {
+      return deserialize<_ieytros6.CampusIssue>(data['data']);
     }
     if (dataClassName == 'Idea') {
       return deserialize<_it64ixt2.Idea>(data['data']);

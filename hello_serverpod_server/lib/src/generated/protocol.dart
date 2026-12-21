@@ -11,11 +11,15 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:hello_serverpod_server/src/generated/campus_issues/campus_issue.dart'
+    as _itfgevkm;
 import 'package:hello_serverpod_server/src/generated/ideas/idea.dart'
     as _iuxbenx8;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
+import 'campus_issues/campus_issue.dart' as _ieytros6;
 import 'ideas/idea.dart' as _it64ixt2;
+export 'campus_issues/campus_issue.dart';
 export 'ideas/idea.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
@@ -31,12 +35,18 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
+          _is.getType<_ieytros6.CampusIssue>,
           _is.getType<_it64ixt2.Idea>,
+          _is.getType<_ieytros6.CampusIssue?>,
           _is.getType<_it64ixt2.Idea?>,
+          _is.getType<List<_itfgevkm.CampusIssue>>,
           _is.getType<List<_iuxbenx8.Idea>>,
         ],
         modules: const [_isp.Protocol.new],
-        classNames: const ['Idea'],
+        classNames: const [
+          'CampusIssue',
+          'Idea',
+        ],
       );
 
   static List<_isp.TableDefinition> get targetTableDefinitions => [
@@ -45,6 +55,60 @@ class Protocol extends _is.DatabaseSerializationManager
   ];
 
   static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'campus_issue',
+      dartName: 'CampusIssue',
+      schema: 'public',
+      module: 'hello_serverpod',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'title',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'description',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'location',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [],
+      managed: true,
+    ),
     _isp.TableDefinition(
       name: 'idea',
       dartName: 'Idea',
@@ -107,11 +171,23 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
+    if (t == _ieytros6.CampusIssue) {
+      return _ieytros6.CampusIssue.fromJson(data) as T;
+    }
     if (t == _it64ixt2.Idea) {
       return _it64ixt2.Idea.fromJson(data) as T;
     }
+    if (t == _is.getType<_ieytros6.CampusIssue?>()) {
+      return (data != null ? _ieytros6.CampusIssue.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_it64ixt2.Idea?>()) {
       return (data != null ? _it64ixt2.Idea.fromJson(data) : null) as T;
+    }
+    if (t == List<_itfgevkm.CampusIssue>) {
+      return (data as List)
+              .map((e) => deserialize<_itfgevkm.CampusIssue>(e))
+              .toList()
+          as T;
     }
     if (t == List<_iuxbenx8.Idea>) {
       return (data as List).map((e) => deserialize<_iuxbenx8.Idea>(e)).toList()
@@ -132,6 +208,7 @@ class Protocol extends _is.DatabaseSerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _ieytros6.CampusIssue => 'CampusIssue',
       _it64ixt2.Idea => 'Idea',
       _ => null,
     };
@@ -150,6 +227,8 @@ class Protocol extends _is.DatabaseSerializationManager
     }
 
     switch (data) {
+      case _ieytros6.CampusIssue():
+        return 'CampusIssue';
       case _it64ixt2.Idea():
         return 'Idea';
     }
@@ -165,6 +244,9 @@ class Protocol extends _is.DatabaseSerializationManager
     var dataClassName = data['className'];
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
+    }
+    if (dataClassName == 'CampusIssue') {
+      return deserialize<_ieytros6.CampusIssue>(data['data']);
     }
     if (dataClassName == 'Idea') {
       return deserialize<_it64ixt2.Idea>(data['data']);
@@ -187,6 +269,8 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
     switch (t) {
+      case _ieytros6.CampusIssue:
+        return _ieytros6.CampusIssue.t;
       case _it64ixt2.Idea:
         return _it64ixt2.Idea.t;
     }
