@@ -31,13 +31,13 @@ serverpod:
     flutter_build:
       windows: >-
         (if exist web\app rmdir /S /Q web\app)
-        & cd /D ..\hello_serverpod_flutter
+        & cd /D ..\campusfix_flutter
         & set ARGS=web --base-href /
         && (call flutter build %ARGS% || (flutter clean && call flutter build %ARGS%))
         && xcopy /E /I /Y build\web ..\campusfix_server\web\app
       posix: |
         rm -rf ../campusfix_server/web/app
-        cd ../hello_serverpod_flutter
+        cd ../campusfix_flutter
         set -- web --base-href / --output ../campusfix_server/web/app
         flutter build "$@" || { flutter clean && flutter build "$@"; }
 
@@ -62,7 +62,7 @@ serverpod:
   #     FLAVOR=production
   flutter_apps:
     campusfix:
-      path: ../hello_serverpod_flutter
+      path: ../campusfix_flutter
       displayName: "CampusFix app"
       auto_launch: true
       target: lib/driver.dart

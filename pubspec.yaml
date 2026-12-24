@@ -7,5 +7,5 @@ environment:
 workspace:
   - campusfix_client
   - campusfix_server
-  - hello_serverpod_flutter
+  - campusfix_flutter
 

@@ -34,14 +34,14 @@ jobs:
           dart format --output=none --set-exit-if-changed
           campusfix_server/lib
           campusfix_server/test
-          hello_serverpod_flutter/lib
-          hello_serverpod_flutter/test
+          campusfix_flutter/lib
+          campusfix_flutter/test
 
       - name: Run Dart static analysis
-        run: dart analyze campusfix_server campusfix_client hello_serverpod_flutter
+        run: dart analyze campusfix_server campusfix_client campusfix_flutter
 
       - name: Run Flutter analyzer
-        working-directory: hello_serverpod_flutter
+        working-directory: campusfix_flutter
         run: flutter analyze --no-pub
 
       - name: Generate ephemeral CI-only Serverpod test passwords
@@ -73,11 +73,11 @@ jobs:
         run: rm -f config/passwords.yaml
 
       - name: Run Flutter unit and widget tests
-        working-directory: hello_serverpod_flutter
+        working-directory: campusfix_flutter
         run: flutter test --no-pub
 
       - name: Verify production Flutter Web release build
-        working-directory: hello_serverpod_flutter
+        working-directory: campusfix_flutter
         run: >
           flutter build web --release --no-pub --base-href /
           --dart-define=SERVER_URL=https://api.campusfix.example/
@@ -107,5 +107,5 @@ jobs:
         run: flutter pub get
 
       - name: Verify Android APK build
-        working-directory: hello_serverpod_flutter
+        working-directory: campusfix_flutter
         run: flutter build apk --debug --no-pub

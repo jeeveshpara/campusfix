@@ -37,7 +37,7 @@ If the user asks you to test the app:
 2. Pass the DTD to `connect_dart_tooling_daemon` (`dart` MCP) to connect to the app
 3. Use `flutter_driver` (`dart` MCP) to navigate through the app
 
-The app is launched from `hello_serverpod_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
+The app is launched from `campusfix_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
 
 ## CampusFix
 
@@ -45,7 +45,7 @@ CampusFix is a campus maintenance complaint app. Students report issues and
 track their progress. Administrators review complaints, assign work, update
 statuses, and view operational reports.
 
-The Flutter app lives in `hello_serverpod_flutter`. Its complaint state and
+The Flutter app lives in `campusfix_flutter`. Its complaint state and
 Serverpod adapter are in `lib/state/` and `lib/data/`, with screens under
 `lib/features/`. The Serverpod complaint models, validation, and endpoints
 live in `campusfix_server/lib/src/campus_issues/`. The generated client
