@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:serverpod_cloud_storage/serverpod_cloud_storage.dart';
 
+import 'src/auth/campus_fix_auth.dart';
 import 'src/cache_busting.dart';
 import 'src/generated/serverpod.dart';
 import 'src/web/routes/app_config_route.dart';
@@ -11,6 +12,9 @@ void run(List<String> args) async {
   // Initialize Serverpod. The generated Serverpod class is already connected
   // with your project's generated code.
   final pod = Serverpod(args);
+
+  // Configure Serverpod 4.2 JWT + Email IDP authentication and RBAC.
+  configureCampusFixAuth(pod);
 
   // Serve all files in the web/static relative directory under /web.
   // These are used by the default web page.

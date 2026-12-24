@@ -1,6 +1,32 @@
+emailIdp:
+  - login:
+  - startRegistration:
+  - verifyRegistrationCode:
+  - finishRegistration:
+  - startPasswordReset:
+  - verifyPasswordResetCode:
+  - finishPasswordReset:
+  - hasAccount:
+jwtRefresh:
+  - refreshAccessToken:
+userProfile:
+  - me:
+  - verifyRole:
+  - updateFullName:
+  - listAdmins:
+  - setUserRole:
 campusIssue:
   - create:
   - list:
+  - listMyIssues:
+  - listAll:
+  - listAllDetailed:
+  - getDetail:
+  - assign:
+  - updateStatus:
+  - addRemark:
+  - softDelete:
+  - getStats:
 idea:
   - create:
   - list:

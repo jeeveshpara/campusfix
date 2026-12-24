@@ -1,0 +1,6 @@
+class: CampusIssueDetail
+fields:
+  issue: CampusIssue
+  history: List<ComplaintStatusHistory>
+  studentName: String?
+  assignedAdminName: String?

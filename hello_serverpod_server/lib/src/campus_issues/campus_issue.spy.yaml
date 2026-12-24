@@ -1,4 +1,4 @@
-﻿class: CampusIssue
+class: CampusIssue
 table: campus_issue
 fields:
   title: String
@@ -7,3 +7,26 @@ fields:
   location: String
   status: String
   createdAt: DateTime
+  studentId: UuidValue?
+  student: module:serverpod_auth_core:AuthUser?, relation(field=studentId, onDelete=SetNull)
+  assignedAdminId: UuidValue?
+  assignedAdmin: module:serverpod_auth_core:AuthUser?, relation(field=assignedAdminId, onDelete=SetNull)
+  resolutionRemarks: String?
+  updatedAt: DateTime?
+  resolvedAt: DateTime?
+  deletedAt: DateTime?
+  deletedBy: UuidValue?
+  deletedByUser: module:serverpod_auth_core:AuthUser?, relation(field=deletedBy, onDelete=SetNull)
+indexes:
+  campus_issue_student_idx:
+    fields: studentId
+  campus_issue_assigned_admin_idx:
+    fields: assignedAdminId
+  campus_issue_status_idx:
+    fields: status
+  campus_issue_category_idx:
+    fields: category
+  campus_issue_created_at_idx:
+    fields: createdAt
+  campus_issue_deleted_at_idx:
+    fields: deletedAt

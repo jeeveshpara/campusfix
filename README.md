@@ -1,80 +1,84 @@
-# Steps to setup the code to start the hackathon
+# CampusFix
 
-Steps to setup the code to start the hackathon.
+CampusFix is a Flutter (Web + Android) and Serverpod 4.2 + PostgreSQL campus issue reporting and resolution platform.
 
-This project deploys the Serverpod API and its PostgreSQL database to Serverpod Cloud. Flutter is not required for the deployment steps below.
+- **Students** can view a personalized issue dashboard, submit categorized campus complaints (Wi-Fi, Electricity, Classroom, Water, Cleanliness, Other) with building/room details, search/filter their submissions, and track real backend status history.
+- **Administrators** can inspect live KPIs, category/status/trend analytics, paginate/filter/search all complaints, assign or reassign complaints to verified admins, update statuses with validated transitions and mandatory resolution remarks, reopen resolved issues when permitted, and soft-delete/archive records while preserving audit history.
 
-## Prerequisites
+---
 
-- Git.
-- A Serverpod Cloud personal access token.
-- A globally unique Serverpod Cloud project name.
-- Billing configured on the Serverpod Cloud account when required for a Starter project.
+## Project Layout
 
-## macOS
+- `hello_serverpod_flutter/` — Responsive Material 3 Flutter app (Web + Android)
+- `hello_serverpod_server/` — Serverpod 4.2 backend (`CampusIssueEndpoint`, `serverpod_auth_idp` JWT/Email auth, PostgreSQL migrations)
+- `hello_serverpod_client/` — Generated Serverpod Dart client (do not edit manually)
+- `.github/workflows/ci.yml` — Automated format, analyze, backend tests, Flutter tests, and Web/Android build verification (no auto-deploy)
+- [CampusFix Complete Project Documentation](CampusFix_Complete_Project_Documentation.md) — Full SRS, architecture, and implementation status
+- [Deployment Guide](DEPLOYMENT.md) — Serverpod Cloud vs alternatives, Web/Android release setup, pre-deploy blockers
+- [Environment Guide](ENVIRONMENT.md) — Environment separation (`development`, `test`, `staging`, `production`) and secrets setup
+- [Database Backup & Recovery Guide](DATABASE_BACKUP.md) — Migration safety, scheduled backups, `pg_dump`, and restore procedures
 
-Run these commands in Terminal:
+---
 
-```bash
-# Install Dart.
-brew tap dart-lang/dart
-brew trust dart-lang/dart
-brew install dart
+## Quick Local Setup
 
-# Install the Serverpod Cloud CLI.
-dart install serverpod_cloud_cli
-export PATH="$HOME/Library/Application Support/Dart/install/bin:$PATH"
+### 1. Prerequisites
+- Flutter `3.50.3` / Dart `3.14.3` (workspace constraints: Dart `^3.12.2`, Flutter `^3.44.4`)
+- PostgreSQL (16+ local or Docker/Serverpod embedded runner)
+- Optional for Cloud Ops: Serverpod CLI (`4.2.0`) & Serverpod Cloud CLI (`scloud`)
 
-# Verify the tools.
-dart --version
-scloud --version
-
-# Clone the repository.
-git clone https://github.com/CodArtist/ServerPod-Hackathon.git
-cd ServerPod-Hackathon/hello_serverpod_server
-
-# Set your Cloud token and a globally unique project ID.
-export SERVERPOD_CLOUD_TOKEN='your-serverpod-token'
-PROJECT_NAME='your-unique-app-name'
-
-# Create a database-enabled project and deploy the API and migrations.
-scloud --token "$SERVERPOD_CLOUD_TOKEN" --yes --non-interactive \
-  project create "$PROJECT_NAME" --enable-db
-
-scloud --token "$SERVERPOD_CLOUD_TOKEN" --yes --non-interactive \
-  deploy "$PROJECT_NAME"
+### 2. Install Workspace Dependencies
+```powershell
+flutter pub get
 ```
 
-## Windows
+### 3. Configure Local Secrets (Never Commit)
+Copy the template and fill in strong local values:
+```powershell
+Copy-Item hello_serverpod_server\config\passwords.yaml.example hello_serverpod_server\config\passwords.yaml
+```
+See [ENVIRONMENT.md](ENVIRONMENT.md) for required key formats (`jwtRefreshTokenHashPepper`, `jwtHmacSha512PrivateKey`, `emailSecretHashPepper`, `adminEmails`).
 
-Run these commands in PowerShell:
+### 4. Start Backend & Run Flutter
+Follow [AGENTS.md](AGENTS.md) to run `hello_serverpod_server` (`serverpod runner start` or `dart bin/main.dart --apply-migrations` against your dev database) and launch `hello_serverpod_flutter`:
+```powershell
+cd hello_serverpod_flutter
+flutter run -d chrome
+```
+
+If running `flutter test` behind a local Windows proxy, set `NO_PROXY`:
+```powershell
+$env:NO_PROXY = "127.0.0.1,localhost"
+$env:no_proxy = "127.0.0.1,localhost"
+flutter test
+```
+
+---
+
+## Verification Commands
 
 ```powershell
-# Install Dart.
-winget install --id=Google.DartSDK -e
+# Format & static analysis
+dart format --output=none --set-exit-if-changed hello_serverpod_server/lib hello_serverpod_server/test hello_serverpod_flutter/lib hello_serverpod_flutter/test
+dart analyze hello_serverpod_server hello_serverpod_flutter
 
-# Close and reopen PowerShell, then install the Serverpod Cloud CLI.
-dart install serverpod_cloud_cli
-$env:Path += ";$env:LOCALAPPDATA\Dart\install\bin"
+# Server unit & isolated ephemeral integration tests
+cd hello_serverpod_server
+dart test test/campus_issue_validation_test.dart
+dart test test/integration/campus_fix_integration_test.dart
 
-# Verify the tools.
-dart --version
-scloud --version
-
-# Clone the repository.
-git clone https://github.com/CodArtist/ServerPod-Hackathon.git
-cd ServerPod-Hackathon\hello_serverpod_server
-
-# Set your Cloud token and a globally unique project ID.
-$env:SERVERPOD_CLOUD_TOKEN = "your-serverpod-token"
-$projectName = "your-unique-app-name"
-
-# Create a database-enabled project and deploy the API and migrations.
-scloud --token $env:SERVERPOD_CLOUD_TOKEN --yes --non-interactive `
-  project create $projectName --enable-db
-
-scloud --token $env:SERVERPOD_CLOUD_TOKEN --yes --non-interactive `
-  deploy $projectName
+# Flutter tests & release builds
+cd ..\hello_serverpod_flutter
+flutter test
+flutter build web --release --no-pub --base-href / --dart-define=SERVER_URL=https://api.yourcampusdomain.com/
 ```
 
-If Serverpod Cloud says the project ID already exists, choose a different name, such as `your-unique-app-name-2`. Cloud applies the committed database migrations during deployment.
+---
+
+## Pre-Production Readiness Notes
+
+Deployment to live users currently requires completing the remaining blockers tracked in [DEPLOYMENT.md](DEPLOYMENT.md):
+1. Wire Milestone 6 (`LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`) to `endpoints.emailIdp` and replace `_InMemoryAuthSuccessStorage` in `hello_serverpod_flutter/lib/client.dart` with persistent Web/Android session storage.
+2. Configure a real transactional email provider in `hello_serverpod_server/lib/src/auth/campus_fix_auth.dart` for `staging`/`production`.
+3. Update `hello_serverpod_server/scloud.yaml` with your own Serverpod Cloud project ID after approval (do not use `"harshabcd9"`).
+4. Provision a local Android upload keystore + `hello_serverpod_flutter/android/key.properties` for Play Store builds.

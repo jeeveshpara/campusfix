@@ -1,0 +1,808 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+
+import '../../core/constants/issue_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/category_chip.dart';
+import '../../core/widgets/status_badge.dart';
+import '../../core/widgets/status_stepper.dart';
+import '../../state/campus_issue_controller.dart';
+
+/// Shared complaint details view that fetches REAL `complaint_status_history`
+/// from the backend via [CampusIssueController.fetchIssueDetail].
+/// Never fabricates timeline events.
+class IssueDetailScreen extends StatefulWidget {
+  const IssueDetailScreen({
+    super.key,
+    required this.issue,
+    required this.role,
+    this.controller,
+  });
+
+  final CampusIssue issue;
+  final AppRole role;
+  final CampusIssueController? controller;
+
+  @override
+  State<IssueDetailScreen> createState() => _IssueDetailScreenState();
+}
+
+class _IssueDetailScreenState extends State<IssueDetailScreen> {
+  Future<CampusIssueDetail>? _detailFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetail();
+  }
+
+  void _loadDetail() {
+    final issueId = widget.issue.id;
+    final controller = widget.controller;
+    if (issueId != null && controller != null) {
+      _detailFuture = controller.fetchIssueDetail(issueId);
+    }
+  }
+
+  void _retry() {
+    setState(_loadDetail);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isAdmin = widget.role == AppRole.admin;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.issue.id != null
+              ? 'Complaint #${widget.issue.id}'
+              : 'Complaint Details',
+        ),
+        actions: [
+          if (widget.issue.id != null && widget.controller != null)
+            IconButton(
+              tooltip: 'Refresh status history',
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(),
+        ),
+      ),
+      body: SafeArea(
+        child: FutureBuilder<CampusIssueDetail>(
+          future: _detailFuture,
+          builder: (context, snapshot) {
+            final detail = snapshot.data;
+            final issue = detail?.issue ?? widget.issue;
+            final history = detail?.history ?? const <ComplaintStatusHistory>[];
+            final isLoadingHistory =
+                snapshot.connectionState == ConnectionState.waiting;
+            final historyError = snapshot.hasError
+                ? (widget.controller?.friendlyErrorMessage(snapshot.error!) ??
+                      'Unable to load status history.')
+                : null;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppTheme.maxContentWidth,
+                ),
+                child: ListView(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 820;
+                        final detailsColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _IssueOverviewCard(issue: issue),
+                            const SizedBox(height: AppSpacing.md),
+                            _IssueProgressCard(
+                              issue: issue,
+                              history: history,
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            _StatusTimelineCard(
+                              history: history,
+                              isLoading: isLoadingHistory,
+                              errorMessage: historyError,
+                              onRetry: _retry,
+                            ),
+                          ],
+                        );
+
+                        final sideColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _IssueMetadataCard(
+                              issue: issue,
+                              studentName: detail?.studentName,
+                              assignedAdminName: detail?.assignedAdminName,
+                            ),
+                            if (issue.resolutionRemarks != null &&
+                                issue.resolutionRemarks!.trim().isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.lg),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.comment_outlined,
+                                            size: 18,
+                                            color: scheme.secondary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Latest Remarks',
+                                            style: theme.textTheme.titleMedium,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        issue.resolutionRemarks!,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(color: scheme.onSurface),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (isAdmin &&
+                                widget.controller != null &&
+                                widget.controller!.isVerifiedAdmin) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              _AdminResolutionCard(
+                                issue: issue,
+                                controller: widget.controller!,
+                                onUpdated: _retry,
+                              ),
+                            ],
+                          ],
+                        );
+
+                        if (isWide) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 3, child: detailsColumn),
+                              const SizedBox(width: AppSpacing.lg),
+                              Expanded(flex: 2, child: sideColumn),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            detailsColumn,
+                            const SizedBox(height: AppSpacing.md),
+                            sideColumn,
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _IssueOverviewCard extends StatelessWidget {
+  const _IssueOverviewCard({required this.issue});
+
+  final CampusIssue issue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                CategoryChip(category: issue.category),
+                StatusBadge(status: issue.status),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(issue.title, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              issue.description,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.92),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IssueProgressCard extends StatelessWidget {
+  const _IssueProgressCard({
+    required this.issue,
+    required this.history,
+  });
+
+  final CampusIssue issue;
+  final List<ComplaintStatusHistory> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Resolution Progress', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Complaint submitted → Complaint reviewed → Work in progress → Resolved',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (history.isEmpty)
+              Text(
+                'The backend did not return status history for this complaint yet.',
+                style: theme.textTheme.bodySmall,
+              )
+            else
+              StatusStepper(
+                currentStatus: issue.status,
+                history: history,
+                assignedAdminId: issue.assignedAdminId,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusTimelineCard extends StatelessWidget {
+  const _StatusTimelineCard({
+    required this.history,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
+  });
+
+  final List<ComplaintStatusHistory> history;
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.history_rounded, size: 20, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text('Status History', style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (errorMessage != null)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline_rounded, color: scheme.error),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        errorMessage!,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onRetry,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              )
+            else if (history.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Text(
+                  'No status history records were returned by the backend for this complaint yet.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < history.length; i++) ...[
+                    _HistoryEntryRow(
+                      entry: history[i],
+                      isLast: i == history.length - 1,
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryEntryRow extends StatelessWidget {
+  const _HistoryEntryRow({
+    required this.entry,
+    required this.isLast,
+  });
+
+  final ComplaintStatusHistory entry;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = IssueConstants.statusColor(entry.newStatus, theme.brightness);
+    final title = entry.previousStatus == null
+        ? 'Complaint submitted (${entry.newStatus})'
+        : entry.previousStatus == entry.newStatus
+        ? 'Update recorded (${entry.newStatus})'
+        : '${entry.previousStatus} → ${entry.newStatus}';
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  margin: const EdgeInsets.only(top: 4),
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: scheme.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${IssueConstants.formatTimestamp(entry.changedAt)}'
+                    '${entry.updatedByName != null ? ' • ${entry.updatedByName}' : ''}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (entry.remarks != null &&
+                      entry.remarks!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      entry.remarks!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IssueMetadataCard extends StatelessWidget {
+  const _IssueMetadataCard({
+    required this.issue,
+    this.studentName,
+    this.assignedAdminName,
+  });
+
+  final CampusIssue issue;
+  final String? studentName;
+  final String? assignedAdminName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Reference Details', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.md),
+            _MetadataRow(
+              icon: Icons.tag_rounded,
+              label: 'Reference Number',
+              value: issue.id != null ? '#${issue.id}' : 'Pending ID',
+            ),
+            const SizedBox(height: 12),
+            _MetadataRow(
+              icon: Icons.category_outlined,
+              label: 'Category',
+              value: issue.category,
+            ),
+            const SizedBox(height: 12),
+            _MetadataRow(
+              icon: Icons.location_on_outlined,
+              label: 'Campus Location',
+              value: issue.location,
+            ),
+            const SizedBox(height: 12),
+            _MetadataRow(
+              icon: Icons.calendar_today_outlined,
+              label: 'Submitted',
+              value: IssueConstants.formatTimestamp(issue.createdAt),
+            ),
+            const SizedBox(height: 12),
+            _MetadataRow(
+              icon: Icons.update_rounded,
+              label: 'Last Updated',
+              value: IssueConstants.formatTimestamp(
+                issue.updatedAt ?? issue.createdAt,
+              ),
+            ),
+            if (issue.resolvedAt != null) ...[
+              const SizedBox(height: 12),
+              _MetadataRow(
+                icon: Icons.check_circle_outline_rounded,
+                label: 'Resolved On',
+                value: IssueConstants.formatTimestamp(issue.resolvedAt!),
+              ),
+            ],
+            if (studentName != null && studentName!.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _MetadataRow(
+                icon: Icons.person_outline_rounded,
+                label: 'Reported By',
+                value: studentName!,
+              ),
+            ],
+            if (assignedAdminName != null &&
+                assignedAdminName!.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _MetadataRow(
+                icon: Icons.assignment_ind_outlined,
+                label: 'Assigned Admin',
+                value: assignedAdminName!,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetadataRow extends StatelessWidget {
+  const _MetadataRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AdminResolutionCard extends StatefulWidget {
+  const _AdminResolutionCard({
+    required this.issue,
+    required this.controller,
+    required this.onUpdated,
+  });
+
+  final CampusIssue issue;
+  final CampusIssueController controller;
+  final VoidCallback onUpdated;
+
+  @override
+  State<_AdminResolutionCard> createState() => _AdminResolutionCardState();
+}
+
+class _AdminResolutionCardState extends State<_AdminResolutionCard> {
+  late String _selectedStatus;
+  late UuidValue? _selectedAdminId;
+  final _remarksController = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedStatus = widget.issue.status;
+    _selectedAdminId = widget.issue.assignedAdminId;
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdminResolutionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.issue.status != widget.issue.status) {
+      _selectedStatus = widget.issue.status;
+    }
+    if (oldWidget.issue.assignedAdminId != widget.issue.assignedAdminId) {
+      _selectedAdminId = widget.issue.assignedAdminId;
+    }
+  }
+
+  @override
+  void dispose() {
+    _remarksController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final issueId = widget.issue.id;
+    if (issueId == null || _saving) return;
+
+    final statusChanged = _selectedStatus != widget.issue.status;
+    final assignmentChanged = _selectedAdminId != widget.issue.assignedAdminId;
+    final remarkText = _remarksController.text.trim();
+
+    if (statusChanged &&
+        _selectedStatus == IssueConstants.statusResolved &&
+        remarkText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Resolution remarks are required when resolving a complaint.',
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
+
+    if (!statusChanged && !assignmentChanged && remarkText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No changes to save.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      if (assignmentChanged) {
+        await widget.controller.assignIssue(issueId, _selectedAdminId);
+      }
+      if (statusChanged) {
+        await widget.controller.updateIssueStatus(
+          issueId,
+          _selectedStatus,
+          remarks: remarkText.isEmpty ? null : remarkText,
+        );
+      } else if (remarkText.isNotEmpty) {
+        await widget.controller.addIssueRemark(issueId, remarkText);
+      }
+
+      if (!mounted) return;
+      _remarksController.clear();
+      widget.onUpdated();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Complaint #$issueId updated.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.controller.friendlyErrorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final admins = widget.controller.admins;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.admin_panel_settings_outlined,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Admin Resolution',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<UuidValue?>(
+              initialValue: _selectedAdminId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Assigned Administrator',
+              ),
+              items: [
+                const DropdownMenuItem<UuidValue?>(
+                  value: null,
+                  child: Text('Unassigned'),
+                ),
+                for (final admin in admins)
+                  DropdownMenuItem<UuidValue?>(
+                    value: admin.authUserId,
+                    child: Text(
+                      admin.fullName?.trim().isNotEmpty == true
+                          ? admin.fullName!
+                          : (admin.email ?? 'Administrator'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (v) => setState(() => _selectedAdminId = v),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedStatus,
+              decoration: const InputDecoration(
+                labelText: 'Status',
+              ),
+              items: [
+                for (final status in IssueConstants.statusChoices(
+                  widget.issue.status,
+                ))
+                  DropdownMenuItem(value: status, child: Text(status)),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _selectedStatus = v);
+                    },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _remarksController,
+              enabled: !_saving,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: _selectedStatus == IssueConstants.statusResolved
+                    ? 'Resolution remarks * (required)'
+                    : 'Resolution remarks',
+                hintText: 'Add maintenance notes or closure summary...',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined, size: 18),
+                label: Text(_saving ? 'Saving...' : 'Save Update'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

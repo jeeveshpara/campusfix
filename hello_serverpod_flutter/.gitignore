@@ -32,7 +32,6 @@
 /build/
 
 # Web related
-lib/generated_plugin_registrant.dart
 
 # Symbolization related
 app.*.symbols
@@ -40,8 +39,13 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android Studio and Gradle will place build artifacts here
+/android/build
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/key.properties
+*.keystore
+*.jks
+*.p12
 

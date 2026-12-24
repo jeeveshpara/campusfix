@@ -1,0 +1,8 @@
+class: CampusUserProfile
+fields:
+  authUserId: UuidValue
+  fullName: String?
+  email: String?
+  role: String
+  createdAt: DateTime
+  isBlocked: bool

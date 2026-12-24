@@ -8,10 +8,15 @@
 // ignore_for_file: type_literal_in_constant_pattern
 // ignore_for_file: use_super_parameters
 // ignore_for_file: invalid_use_of_internal_member
+// ignore_for_file: dead_code, unnecessary_null_comparison
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+import 'package:hello_serverpod_server/src/generated/protocol.dart'
+    as _ihk6okpt;
 import 'package:serverpod/serverpod.dart' as _is;
+import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
+    as _iacs;
 
 abstract class CampusIssue
     implements _is.TableRow<int?>, _is.ProtocolSerialization {
@@ -23,6 +28,16 @@ abstract class CampusIssue
     required this.location,
     required this.status,
     required this.createdAt,
+    this.studentId,
+    this.student,
+    this.assignedAdminId,
+    this.assignedAdmin,
+    this.resolutionRemarks,
+    this.updatedAt,
+    this.resolvedAt,
+    this.deletedAt,
+    this.deletedBy,
+    this.deletedByUser,
   });
 
   factory CampusIssue({
@@ -33,6 +48,16 @@ abstract class CampusIssue
     required String location,
     required String status,
     required DateTime createdAt,
+    _is.UuidValue? studentId,
+    _iacs.AuthUser? student,
+    _is.UuidValue? assignedAdminId,
+    _iacs.AuthUser? assignedAdmin,
+    String? resolutionRemarks,
+    DateTime? updatedAt,
+    DateTime? resolvedAt,
+    DateTime? deletedAt,
+    _is.UuidValue? deletedBy,
+    _iacs.AuthUser? deletedByUser,
   }) = _CampusIssueImpl;
 
   factory CampusIssue.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -46,6 +71,42 @@ abstract class CampusIssue
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      studentId: jsonSerialization['studentId'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(jsonSerialization['studentId']),
+      student: jsonSerialization['student'] == null
+          ? null
+          : _ihk6okpt.Protocol().deserialize<_iacs.AuthUser>(
+              jsonSerialization['student'],
+            ),
+      assignedAdminId: jsonSerialization['assignedAdminId'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(
+              jsonSerialization['assignedAdminId'],
+            ),
+      assignedAdmin: jsonSerialization['assignedAdmin'] == null
+          ? null
+          : _ihk6okpt.Protocol().deserialize<_iacs.AuthUser>(
+              jsonSerialization['assignedAdmin'],
+            ),
+      resolutionRemarks: jsonSerialization['resolutionRemarks'] as String?,
+      updatedAt: jsonSerialization['updatedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['updatedAt']),
+      resolvedAt: jsonSerialization['resolvedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['resolvedAt']),
+      deletedAt: jsonSerialization['deletedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
+      deletedBy: jsonSerialization['deletedBy'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(jsonSerialization['deletedBy']),
+      deletedByUser: jsonSerialization['deletedByUser'] == null
+          ? null
+          : _ihk6okpt.Protocol().deserialize<_iacs.AuthUser>(
+              jsonSerialization['deletedByUser'],
+            ),
     );
   }
 
@@ -68,6 +129,26 @@ abstract class CampusIssue
 
   DateTime createdAt;
 
+  _is.UuidValue? studentId;
+
+  _iacs.AuthUser? student;
+
+  _is.UuidValue? assignedAdminId;
+
+  _iacs.AuthUser? assignedAdmin;
+
+  String? resolutionRemarks;
+
+  DateTime? updatedAt;
+
+  DateTime? resolvedAt;
+
+  DateTime? deletedAt;
+
+  _is.UuidValue? deletedBy;
+
+  _iacs.AuthUser? deletedByUser;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -82,6 +163,16 @@ abstract class CampusIssue
     String? location,
     String? status,
     DateTime? createdAt,
+    _is.UuidValue? studentId = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? student = const _UndefinedCampusIssue$student(),
+    _is.UuidValue? assignedAdminId = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? assignedAdmin = const _UndefinedCampusIssue$student(),
+    String? resolutionRemarks,
+    DateTime? updatedAt = const _is.$UndefinedDateTime(),
+    DateTime? resolvedAt = const _is.$UndefinedDateTime(),
+    DateTime? deletedAt = const _is.$UndefinedDateTime(),
+    _is.UuidValue? deletedBy = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -94,6 +185,16 @@ abstract class CampusIssue
       'location': location,
       'status': status,
       'createdAt': createdAt.toJson(),
+      if (studentId != null) 'studentId': studentId?.toJson(),
+      if (student != null) 'student': student?.toJson(),
+      if (assignedAdminId != null) 'assignedAdminId': assignedAdminId?.toJson(),
+      if (assignedAdmin != null) 'assignedAdmin': assignedAdmin?.toJson(),
+      if (resolutionRemarks != null) 'resolutionRemarks': resolutionRemarks,
+      if (updatedAt != null) 'updatedAt': updatedAt?.toJson(),
+      if (resolvedAt != null) 'resolvedAt': resolvedAt?.toJson(),
+      if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
+      if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
+      if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
     };
   }
 
@@ -108,11 +209,29 @@ abstract class CampusIssue
       'location': location,
       'status': status,
       'createdAt': createdAt.toJson(),
+      if (studentId != null) 'studentId': studentId?.toJson(),
+      if (student != null) 'student': student?.toJson(),
+      if (assignedAdminId != null) 'assignedAdminId': assignedAdminId?.toJson(),
+      if (assignedAdmin != null) 'assignedAdmin': assignedAdmin?.toJson(),
+      if (resolutionRemarks != null) 'resolutionRemarks': resolutionRemarks,
+      if (updatedAt != null) 'updatedAt': updatedAt?.toJson(),
+      if (resolvedAt != null) 'resolvedAt': resolvedAt?.toJson(),
+      if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
+      if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
+      if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
     };
   }
 
-  static CampusIssueInclude include() {
-    return CampusIssueInclude._();
+  static CampusIssueInclude include({
+    _iacs.AuthUserInclude? student,
+    _iacs.AuthUserInclude? assignedAdmin,
+    _iacs.AuthUserInclude? deletedByUser,
+  }) {
+    return CampusIssueInclude._(
+      student: student,
+      assignedAdmin: assignedAdmin,
+      deletedByUser: deletedByUser,
+    );
   }
 
   static CampusIssueIncludeList includeList({
@@ -141,6 +260,11 @@ abstract class CampusIssue
 
 class _Undefined {}
 
+class _UndefinedCampusIssue$student extends _is.UndefinedSentinel
+    implements _iacs.AuthUser {
+  const _UndefinedCampusIssue$student();
+}
+
 class _CampusIssueImpl extends CampusIssue {
   _CampusIssueImpl({
     int? id,
@@ -150,6 +274,16 @@ class _CampusIssueImpl extends CampusIssue {
     required String location,
     required String status,
     required DateTime createdAt,
+    _is.UuidValue? studentId,
+    _iacs.AuthUser? student,
+    _is.UuidValue? assignedAdminId,
+    _iacs.AuthUser? assignedAdmin,
+    String? resolutionRemarks,
+    DateTime? updatedAt,
+    DateTime? resolvedAt,
+    DateTime? deletedAt,
+    _is.UuidValue? deletedBy,
+    _iacs.AuthUser? deletedByUser,
   }) : super._(
          id: id,
          title: title,
@@ -158,6 +292,16 @@ class _CampusIssueImpl extends CampusIssue {
          location: location,
          status: status,
          createdAt: createdAt,
+         studentId: studentId,
+         student: student,
+         assignedAdminId: assignedAdminId,
+         assignedAdmin: assignedAdmin,
+         resolutionRemarks: resolutionRemarks,
+         updatedAt: updatedAt,
+         resolvedAt: resolvedAt,
+         deletedAt: deletedAt,
+         deletedBy: deletedBy,
+         deletedByUser: deletedByUser,
        );
 
   /// Returns a shallow copy of this [CampusIssue]
@@ -172,6 +316,16 @@ class _CampusIssueImpl extends CampusIssue {
     String? location,
     String? status,
     DateTime? createdAt,
+    _is.UuidValue? studentId = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? student = const _UndefinedCampusIssue$student(),
+    _is.UuidValue? assignedAdminId = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? assignedAdmin = const _UndefinedCampusIssue$student(),
+    Object? resolutionRemarks = _Undefined,
+    DateTime? updatedAt = const _is.$UndefinedDateTime(),
+    DateTime? resolvedAt = const _is.$UndefinedDateTime(),
+    DateTime? deletedAt = const _is.$UndefinedDateTime(),
+    _is.UuidValue? deletedBy = const _is.$UndefinedUuidValue(),
+    _iacs.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
   }) {
     return CampusIssue(
       id: id is int? ? id : this.id,
@@ -181,6 +335,36 @@ class _CampusIssueImpl extends CampusIssue {
       location: location ?? this.location,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      studentId: studentId is _is.UndefinedSentinel
+          ? this.studentId
+          : studentId,
+      student: student is _is.UndefinedSentinel
+          ? this.student?.copyWith()
+          : student,
+      assignedAdminId: assignedAdminId is _is.UndefinedSentinel
+          ? this.assignedAdminId
+          : assignedAdminId,
+      assignedAdmin: assignedAdmin is _is.UndefinedSentinel
+          ? this.assignedAdmin?.copyWith()
+          : assignedAdmin,
+      resolutionRemarks: resolutionRemarks is String?
+          ? resolutionRemarks
+          : this.resolutionRemarks,
+      updatedAt: updatedAt is _is.UndefinedSentinel
+          ? this.updatedAt
+          : updatedAt,
+      resolvedAt: resolvedAt is _is.UndefinedSentinel
+          ? this.resolvedAt
+          : resolvedAt,
+      deletedAt: deletedAt is _is.UndefinedSentinel
+          ? this.deletedAt
+          : deletedAt,
+      deletedBy: deletedBy is _is.UndefinedSentinel
+          ? this.deletedBy
+          : deletedBy,
+      deletedByUser: deletedByUser is _is.UndefinedSentinel
+          ? this.deletedByUser?.copyWith()
+          : deletedByUser,
     );
   }
 }
@@ -218,6 +402,51 @@ class CampusIssueUpdateTable extends _is.UpdateTable<CampusIssueTable> {
         table.createdAt,
         value,
       );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> studentId(
+    _is.UuidValue? value,
+  ) => _is.ColumnValue(
+    table.studentId,
+    value,
+  );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> assignedAdminId(
+    _is.UuidValue? value,
+  ) => _is.ColumnValue(
+    table.assignedAdminId,
+    value,
+  );
+
+  _is.ColumnValue<String, String> resolutionRemarks(String? value) =>
+      _is.ColumnValue(
+        table.resolutionRemarks,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> updatedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.updatedAt,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> resolvedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.resolvedAt,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> deletedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.deletedAt,
+        value,
+      );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> deletedBy(
+    _is.UuidValue? value,
+  ) => _is.ColumnValue(
+    table.deletedBy,
+    value,
+  );
 }
 
 class CampusIssueTable extends _is.Table<int?> {
@@ -247,6 +476,34 @@ class CampusIssueTable extends _is.Table<int?> {
       'createdAt',
       this,
     );
+    studentId = _is.ColumnUuid(
+      'studentId',
+      this,
+    );
+    assignedAdminId = _is.ColumnUuid(
+      'assignedAdminId',
+      this,
+    );
+    resolutionRemarks = _is.ColumnString(
+      'resolutionRemarks',
+      this,
+    );
+    updatedAt = _is.ColumnDateTime(
+      'updatedAt',
+      this,
+    );
+    resolvedAt = _is.ColumnDateTime(
+      'resolvedAt',
+      this,
+    );
+    deletedAt = _is.ColumnDateTime(
+      'deletedAt',
+      this,
+    );
+    deletedBy = _is.ColumnUuid(
+      'deletedBy',
+      this,
+    );
   }
 
   late final CampusIssueUpdateTable updateTable;
@@ -263,6 +520,65 @@ class CampusIssueTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime createdAt;
 
+  late final _is.ColumnUuid studentId;
+
+  _iacs.AuthUserTable? _student;
+
+  late final _is.ColumnUuid assignedAdminId;
+
+  _iacs.AuthUserTable? _assignedAdmin;
+
+  late final _is.ColumnString resolutionRemarks;
+
+  late final _is.ColumnDateTime updatedAt;
+
+  late final _is.ColumnDateTime resolvedAt;
+
+  late final _is.ColumnDateTime deletedAt;
+
+  late final _is.ColumnUuid deletedBy;
+
+  _iacs.AuthUserTable? _deletedByUser;
+
+  _iacs.AuthUserTable get student {
+    if (_student != null) return _student!;
+    _student = _is.createRelationTable(
+      relationFieldName: 'student',
+      field: CampusIssue.t.studentId,
+      foreignField: _iacs.AuthUser.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _iacs.AuthUserTable(tableRelation: foreignTableRelation),
+    );
+    return _student!;
+  }
+
+  _iacs.AuthUserTable get assignedAdmin {
+    if (_assignedAdmin != null) return _assignedAdmin!;
+    _assignedAdmin = _is.createRelationTable(
+      relationFieldName: 'assignedAdmin',
+      field: CampusIssue.t.assignedAdminId,
+      foreignField: _iacs.AuthUser.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _iacs.AuthUserTable(tableRelation: foreignTableRelation),
+    );
+    return _assignedAdmin!;
+  }
+
+  _iacs.AuthUserTable get deletedByUser {
+    if (_deletedByUser != null) return _deletedByUser!;
+    _deletedByUser = _is.createRelationTable(
+      relationFieldName: 'deletedByUser',
+      field: CampusIssue.t.deletedBy,
+      foreignField: _iacs.AuthUser.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _iacs.AuthUserTable(tableRelation: foreignTableRelation),
+    );
+    return _deletedByUser!;
+  }
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -272,14 +588,53 @@ class CampusIssueTable extends _is.Table<int?> {
     location,
     status,
     createdAt,
+    studentId,
+    assignedAdminId,
+    resolutionRemarks,
+    updatedAt,
+    resolvedAt,
+    deletedAt,
+    deletedBy,
   ];
+
+  @override
+  _is.Table? getRelationTable(String relationField) {
+    if (relationField == 'student') {
+      return student;
+    }
+    if (relationField == 'assignedAdmin') {
+      return assignedAdmin;
+    }
+    if (relationField == 'deletedByUser') {
+      return deletedByUser;
+    }
+    return null;
+  }
 }
 
 class CampusIssueInclude extends _is.IncludeObject {
-  CampusIssueInclude._();
+  CampusIssueInclude._({
+    _iacs.AuthUserInclude? student,
+    _iacs.AuthUserInclude? assignedAdmin,
+    _iacs.AuthUserInclude? deletedByUser,
+  }) {
+    _student = student;
+    _assignedAdmin = assignedAdmin;
+    _deletedByUser = deletedByUser;
+  }
+
+  _iacs.AuthUserInclude? _student;
+
+  _iacs.AuthUserInclude? _assignedAdmin;
+
+  _iacs.AuthUserInclude? _deletedByUser;
 
   @override
-  Map<String, _is.Include?> get includes => {};
+  Map<String, _is.Include?> get includes => {
+    'student': _student,
+    'assignedAdmin': _assignedAdmin,
+    'deletedByUser': _deletedByUser,
+  };
 
   @override
   _is.Table<int?> get table => CampusIssue.t;
@@ -306,6 +661,10 @@ class CampusIssueIncludeList extends _is.IncludeList {
 
 class CampusIssueRepository {
   const CampusIssueRepository._();
+
+  final attachRow = const CampusIssueAttachRowRepository._();
+
+  final detachRow = const CampusIssueDetachRowRepository._();
 
   /// Returns a list of [CampusIssue]s matching the given query parameters.
   ///
@@ -337,6 +696,7 @@ class CampusIssueRepository {
     _is.OrderByBuilder<CampusIssueTable>? orderBy,
     _is.OrderByListBuilder<CampusIssueTable>? orderByList,
     _is.Transaction? transaction,
+    CampusIssueInclude? include,
     _is.LockMode? lockMode,
     _is.LockBehavior? lockBehavior,
   }) async {
@@ -347,6 +707,7 @@ class CampusIssueRepository {
       limit: limit,
       offset: offset,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -401,6 +762,7 @@ class CampusIssueRepository {
     int? offset,
     _is.OrderByBuilder<CampusIssueTable>? orderBy,
     _is.OrderByListBuilder<CampusIssueTable>? orderByList,
+    CampusIssueInclude? include,
     Duration? throttle = const Duration(milliseconds: 30),
     Iterable<_is.Table>? alsoTriggerOnTables,
   }) {
@@ -410,6 +772,7 @@ class CampusIssueRepository {
       orderByList: orderByList?.call(CampusIssue.t),
       limit: limit,
       offset: offset,
+      include: include,
       throttle: throttle,
       alsoTriggerOnTables: alsoTriggerOnTables,
     );
@@ -439,6 +802,7 @@ class CampusIssueRepository {
     _is.OrderByBuilder<CampusIssueTable>? orderBy,
     _is.OrderByListBuilder<CampusIssueTable>? orderByList,
     _is.Transaction? transaction,
+    CampusIssueInclude? include,
     _is.LockMode? lockMode,
     _is.LockBehavior? lockBehavior,
   }) async {
@@ -448,6 +812,7 @@ class CampusIssueRepository {
       orderByList: orderByList?.call(CampusIssue.t),
       offset: offset,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -458,12 +823,14 @@ class CampusIssueRepository {
     _is.DatabaseSession session,
     int id, {
     _is.Transaction? transaction,
+    CampusIssueInclude? include,
     _is.LockMode? lockMode,
     _is.LockBehavior? lockBehavior,
   }) async {
     return session.db.findById<CampusIssue>(
       id,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -757,6 +1124,149 @@ class CampusIssueRepository {
       where: where(CampusIssue.t),
       lockMode: lockMode,
       lockBehavior: lockBehavior,
+      transaction: transaction,
+    );
+  }
+}
+
+class CampusIssueAttachRowRepository {
+  const CampusIssueAttachRowRepository._();
+
+  /// Creates a relation between the given [CampusIssue] and [AuthUser]
+  /// by setting the [CampusIssue]'s foreign key `studentId` to refer to the [AuthUser].
+  Future<void> student(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue,
+    _iacs.AuthUser student, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+    if (student.id == null) {
+      throw ArgumentError.notNull('student.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(studentId: student.id);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.studentId],
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a relation between the given [CampusIssue] and [AuthUser]
+  /// by setting the [CampusIssue]'s foreign key `assignedAdminId` to refer to the [AuthUser].
+  Future<void> assignedAdmin(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue,
+    _iacs.AuthUser assignedAdmin, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+    if (assignedAdmin.id == null) {
+      throw ArgumentError.notNull('assignedAdmin.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(assignedAdminId: assignedAdmin.id);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.assignedAdminId],
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a relation between the given [CampusIssue] and [AuthUser]
+  /// by setting the [CampusIssue]'s foreign key `deletedBy` to refer to the [AuthUser].
+  Future<void> deletedByUser(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue,
+    _iacs.AuthUser deletedByUser, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+    if (deletedByUser.id == null) {
+      throw ArgumentError.notNull('deletedByUser.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(deletedBy: deletedByUser.id);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.deletedBy],
+      transaction: transaction,
+    );
+  }
+}
+
+class CampusIssueDetachRowRepository {
+  const CampusIssueDetachRowRepository._();
+
+  /// Detaches the relation between this [CampusIssue] and the [AuthUser] set in `student`
+  /// by setting the [CampusIssue]'s foreign key `studentId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> student(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(studentId: null);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.studentId],
+      transaction: transaction,
+    );
+  }
+
+  /// Detaches the relation between this [CampusIssue] and the [AuthUser] set in `assignedAdmin`
+  /// by setting the [CampusIssue]'s foreign key `assignedAdminId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> assignedAdmin(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(assignedAdminId: null);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.assignedAdminId],
+      transaction: transaction,
+    );
+  }
+
+  /// Detaches the relation between this [CampusIssue] and the [AuthUser] set in `deletedByUser`
+  /// by setting the [CampusIssue]'s foreign key `deletedBy` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> deletedByUser(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(deletedBy: null);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.deletedBy],
       transaction: transaction,
     );
   }

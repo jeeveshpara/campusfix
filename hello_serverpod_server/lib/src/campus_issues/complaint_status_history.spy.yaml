@@ -1,0 +1,13 @@
+class: ComplaintStatusHistory
+table: complaint_status_history
+fields:
+  issueId: int, relation(parent=campus_issue, onDelete=Restrict)
+  previousStatus: String?
+  newStatus: String
+  updatedBy: UuidValue?
+  updatedByName: String?
+  remarks: String?
+  changedAt: DateTime
+indexes:
+  complaint_status_history_issue_idx:
+    fields: issueId, changedAt

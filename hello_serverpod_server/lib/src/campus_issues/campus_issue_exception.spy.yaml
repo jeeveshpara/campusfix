@@ -1,0 +1,4 @@
+exception: CampusIssueException
+fields:
+  code: String
+  message: String

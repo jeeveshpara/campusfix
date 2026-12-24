@@ -24,14 +24,12 @@ environment:
 resolution: workspace
 
 dependencies:
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.5
   flutter:
     sdk: flutter
   google_fonts: ^8.1.0
   hello_serverpod_client:
     path: ../hello_serverpod_client
+  serverpod_auth_core_client: 4.2.0
   serverpod_flutter: 4.2.0
 
 dev_dependencies:
@@ -67,6 +65,7 @@ flutter:
   # https://flutter.dev/assets-and-images/#from-packages
   assets:
     - assets/config.json
+    - assets/google_fonts/
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a

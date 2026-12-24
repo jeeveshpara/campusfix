@@ -18,7 +18,14 @@ pubspec_overrides.yaml
 # Serverpod Cloud CLI
 .scloud/
 
-# Local GitHub Actions templates are not part of this repository.
-.github/workflows/
-
+# Local secrets, keystores, and database backups (never commit)
 /hello_serverpod_server/config/passwords.yaml
+**/android/key.properties
+*.keystore
+*.jks
+*.p12
+.env
+.env.*
+!.env.example
+backups/*.dump
+backups/*.sql

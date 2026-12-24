@@ -1,0 +1,6 @@
+class: AdminIssuePage
+fields:
+  items: List<AdminIssueRow>
+  totalCount: int
+  limit: int
+  offset: int

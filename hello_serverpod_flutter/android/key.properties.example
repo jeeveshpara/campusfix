@@ -1,0 +1,6 @@
+# Copy to android/key.properties (never commit android/key.properties or *.jks files).
+# Replace every placeholder before running a release APK/AAB build.
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=upload
+storeFile=../campusfix-upload-keystore.jks

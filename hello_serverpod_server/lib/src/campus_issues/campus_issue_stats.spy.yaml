@@ -1,0 +1,14 @@
+class: CampusIssueStats
+fields:
+  total: int
+  pending: int
+  inProgress: int
+  resolved: int
+  unassigned: int
+  submittedToday: int
+  awaitingAttention: int
+  averageResolutionHours: double?
+  byCategory: Map<String, int>
+  byLocation: Map<String, int>
+  dailyTrend: Map<String, int>
+  recentActivity: List<ComplaintStatusHistory>

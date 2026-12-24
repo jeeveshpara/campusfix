@@ -39,4 +39,19 @@ If the user asks you to test the app:
 
 The app is launched from `hello_serverpod_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
 
-IMPORTANT: After building the first version of the app, update this AGENTS.md file with information about the app we're building. KEEP the info about the MCP server and the checklist. Remove this paragraph.
+## CampusFix
+
+CampusFix is a campus maintenance complaint app. Students report issues and
+track their progress. Administrators review complaints, assign work, update
+statuses, and view operational reports.
+
+The Flutter app lives in `hello_serverpod_flutter`. Its complaint state and
+Serverpod adapter are in `lib/state/` and `lib/data/`, with screens under
+`lib/features/`. The Serverpod complaint models, validation, and endpoints
+live in `hello_serverpod_server/lib/src/campus_issues/`. The generated client
+is in `hello_serverpod_client`.
+
+The project requirements and roadmap are in
+`CampusFix_Complete_Project_Documentation.md`. Keep its status and verification
+notes current as work is completed. Database migrations and production setup
+require environment-specific coordination.
