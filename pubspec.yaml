@@ -5,7 +5,7 @@ environment:
   sdk: '^3.12.2'
 
 workspace:
-  - hello_serverpod_client
-  - hello_serverpod_server
+  - campusfix_client
+  - campusfix_server
   - hello_serverpod_flutter
 

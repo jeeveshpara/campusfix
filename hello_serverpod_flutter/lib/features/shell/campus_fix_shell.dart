@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -44,6 +44,7 @@ class CampusFixShell extends StatefulWidget {
     required this.themeMode,
     required this.onThemeModeChanged,
     required this.onBackToLanding,
+    this.initialStudentIndex = 0,
     this.onUpdateProfileName,
     this.onLogout,
     this.serverAddressLabel = 'Configured via assets/config.json / SERVER_URL',
@@ -53,6 +54,7 @@ class CampusFixShell extends StatefulWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
   final VoidCallback onBackToLanding;
+  final int initialStudentIndex;
   final Future<void> Function(String fullName)? onUpdateProfileName;
   final Future<void> Function({bool allDevices})? onLogout;
   final String serverAddressLabel;
@@ -64,6 +66,7 @@ class CampusFixShell extends StatefulWidget {
 class _CampusFixShellState extends State<CampusFixShell> {
   int _studentIndex = 0;
   int _adminIndex = 0;
+  bool _isLoggingOut = false;
 
   static const List<_NavItem> _studentItems = [
     _NavItem(
@@ -154,7 +157,18 @@ class _CampusFixShellState extends State<CampusFixShell> {
   @override
   void initState() {
     super.initState();
-    widget.controller.loadIssues();
+    _studentIndex = widget.initialStudentIndex;
+    if (!widget.controller.isLoading && !widget.controller.hasLoaded) {
+      widget.controller.loadIssues();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CampusFixShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialStudentIndex != widget.initialStudentIndex) {
+      _studentIndex = widget.initialStudentIndex;
+    }
   }
 
   Future<void> _openIssueById(int issueId) async {
@@ -205,6 +219,17 @@ class _CampusFixShellState extends State<CampusFixShell> {
     widget.onThemeModeChanged(
       isCurrentlyDark ? ThemeMode.light : ThemeMode.dark,
     );
+  }
+
+  Future<void> _triggerLogout() async {
+    final logout = widget.onLogout;
+    if (logout == null || _isLoggingOut) return;
+    setState(() => _isLoggingOut = true);
+    try {
+      await logout();
+    } finally {
+      if (mounted) setState(() => _isLoggingOut = false);
+    }
   }
 
   @override
@@ -422,9 +447,11 @@ class _CampusFixShellState extends State<CampusFixShell> {
                       items: items,
                       currentIndex: currentIndex,
                       role: widget.controller.role,
+                      isVerifiedAdmin: isVerifiedAdmin,
+                      isLoggingOut: _isLoggingOut,
                       onSelect: _selectIndex,
-                      onSwitchRole: _switchRole,
                       onBackToLanding: widget.onBackToLanding,
+                      onLogout: widget.onLogout != null ? _triggerLogout : null,
                     ),
                     const VerticalDivider(width: 1, thickness: 1),
                     Expanded(
@@ -434,12 +461,16 @@ class _CampusFixShellState extends State<CampusFixShell> {
                             title: currentTitle,
                             role: widget.controller.role,
                             isLoading: widget.controller.isLoading,
+                            isLoggingOut: _isLoggingOut,
                             isDark: isDark,
                             onRefresh: () => widget.controller.loadIssues(),
                             onToggleTheme: _toggleLightDark,
                             onQuickReport: isAdmin
                                 ? null
                                 : () => _selectIndex(1),
+                            onLogout: widget.onLogout != null
+                                ? _triggerLogout
+                                : null,
                           ),
                           const Divider(),
                           Expanded(child: body),
@@ -505,6 +536,12 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         : () => widget.controller.loadIssues(),
                     icon: const Icon(Icons.refresh_rounded),
                   ),
+                  if (widget.onLogout != null)
+                    IconButton(
+                      tooltip: 'Logout',
+                      onPressed: _isLoggingOut ? null : _triggerLogout,
+                      icon: const Icon(Icons.logout_rounded),
+                    ),
                 ],
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1),
@@ -517,18 +554,22 @@ class _CampusFixShellState extends State<CampusFixShell> {
                     items: items,
                     currentIndex: currentIndex,
                     role: widget.controller.role,
+                    isVerifiedAdmin: isVerifiedAdmin,
+                    isLoggingOut: _isLoggingOut,
                     onSelect: (idx) {
                       Navigator.of(context).pop();
                       _selectIndex(idx);
-                    },
-                    onSwitchRole: (role) {
-                      Navigator.of(context).pop();
-                      _switchRole(role);
                     },
                     onBackToLanding: () {
                       Navigator.of(context).pop();
                       widget.onBackToLanding();
                     },
+                    onLogout: widget.onLogout != null
+                        ? () {
+                            Navigator.of(context).pop();
+                            _triggerLogout();
+                          }
+                        : null,
                   ),
                 ),
               ),
@@ -573,17 +614,21 @@ class _Sidebar extends StatelessWidget {
     required this.items,
     required this.currentIndex,
     required this.role,
+    required this.isVerifiedAdmin,
+    required this.isLoggingOut,
     required this.onSelect,
-    required this.onSwitchRole,
     required this.onBackToLanding,
+    this.onLogout,
   });
 
   final List<_NavItem> items;
   final int currentIndex;
   final AppRole role;
+  final bool isVerifiedAdmin;
+  final bool isLoggingOut;
   final ValueChanged<int> onSelect;
-  final ValueChanged<AppRole> onSwitchRole;
   final VoidCallback onBackToLanding;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -597,9 +642,11 @@ class _Sidebar extends StatelessWidget {
             items: items,
             currentIndex: currentIndex,
             role: role,
+            isVerifiedAdmin: isVerifiedAdmin,
+            isLoggingOut: isLoggingOut,
             onSelect: onSelect,
-            onSwitchRole: onSwitchRole,
             onBackToLanding: onBackToLanding,
+            onLogout: onLogout,
           ),
         ),
       ),
@@ -612,22 +659,27 @@ class _SidebarContent extends StatelessWidget {
     required this.items,
     required this.currentIndex,
     required this.role,
+    required this.isVerifiedAdmin,
+    required this.isLoggingOut,
     required this.onSelect,
-    required this.onSwitchRole,
     required this.onBackToLanding,
+    this.onLogout,
   });
 
   final List<_NavItem> items;
   final int currentIndex;
   final AppRole role;
+  final bool isVerifiedAdmin;
+  final bool isLoggingOut;
   final ValueChanged<int> onSelect;
-  final ValueChanged<AppRole> onSwitchRole;
   final VoidCallback onBackToLanding;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isAdminMode = role == AppRole.admin && isVerifiedAdmin;
     final sections = <String>[];
     for (final item in items) {
       if (!sections.contains(item.section)) sections.add(item.section);
@@ -637,28 +689,40 @@ class _SidebarContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 16),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 14),
           child: CampusFixLogo(showSubtitle: true, iconSize: 36),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedButton<AppRole>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isAdminMode
+                  ? scheme.secondaryContainer.withValues(alpha: 0.6)
+                  : scheme.primaryContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            segments: const [
-              ButtonSegment(
-                value: AppRole.student,
-                label: Text('Student'),
-              ),
-              ButtonSegment(
-                value: AppRole.admin,
-                label: Text('Admin'),
-              ),
-            ],
-            selected: {role},
-            onSelectionChanged: (s) => onSwitchRole(s.first),
+            child: Row(
+              children: [
+                Icon(
+                  isAdminMode
+                      ? Icons.admin_panel_settings_rounded
+                      : Icons.school_rounded,
+                  size: 18,
+                  color: isAdminMode ? scheme.secondary : scheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isAdminMode ? 'Administrator Portal' : 'Student Portal',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: isAdminMode ? scheme.secondary : scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -699,14 +763,42 @@ class _SidebarContent extends StatelessWidget {
         const Divider(),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            leading: const Icon(Icons.login_rounded, size: 20),
-            title: const Text('Workspace selection'),
-            subtitle: const Text('Return to landing'),
-            onTap: onBackToLanding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                leading: const Icon(Icons.home_outlined, size: 20),
+                title: const Text('CampusFix Home'),
+                subtitle: const Text('Return to homepage'),
+                onTap: onBackToLanding,
+              ),
+              if (onLogout != null) ...[
+                const SizedBox(height: 2),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  enabled: !isLoggingOut,
+                  leading: Icon(
+                    Icons.logout_rounded,
+                    size: 20,
+                    color: scheme.error,
+                  ),
+                  title: Text(
+                    isLoggingOut ? 'Logging out...' : 'Logout',
+                    style: TextStyle(
+                      color: scheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text('End current session'),
+                  onTap: isLoggingOut ? null : onLogout,
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -770,19 +862,23 @@ class _DesktopTopBar extends StatelessWidget {
     required this.title,
     required this.role,
     required this.isLoading,
+    required this.isLoggingOut,
     required this.isDark,
     required this.onRefresh,
     required this.onToggleTheme,
     this.onQuickReport,
+    this.onLogout,
   });
 
   final String title;
   final AppRole role;
   final bool isLoading;
+  final bool isLoggingOut;
   final bool isDark;
   final VoidCallback onRefresh;
   final VoidCallback onToggleTheme;
   final VoidCallback? onQuickReport;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -837,6 +933,14 @@ class _DesktopTopBar extends StatelessWidget {
                 color: scheme.secondary,
               ),
               label: const Text('Operations'),
+            ),
+          ],
+          if (onLogout != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            OutlinedButton.icon(
+              onPressed: isLoggingOut ? null : onLogout,
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: Text(isLoggingOut ? 'Logging out...' : 'Logout'),
             ),
           ],
         ],

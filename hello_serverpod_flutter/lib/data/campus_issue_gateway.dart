@@ -1,4 +1,4 @@
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../client.dart';
 

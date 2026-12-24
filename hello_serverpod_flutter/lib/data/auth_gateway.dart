@@ -1,7 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart';
 
 import '../client.dart';
@@ -43,6 +42,10 @@ abstract interface class CampusAuthGateway {
   });
 
   Future<CampusUserProfile> updateFullName(String fullName);
+
+  /// Queries the backend (`userProfile.verifyRole`) and returns `true` only
+  /// when the signed-in session holds verified server-side ADMIN privileges.
+  Future<bool> verifyIsAdmin();
 
   Future<void> logout({bool allDevices = false});
 
@@ -101,7 +104,12 @@ class ServerpodAuthGateway implements CampusAuthGateway {
 
     final cleanedName = fullName.trim();
     if (cleanedName.length >= 2) {
-      await client.userProfile.updateFullName(cleanedName);
+      try {
+        await client.userProfile.updateFullName(cleanedName);
+      } catch (_) {
+        // Account registration and JWT session already succeeded; profile name
+        // can still be edited later from ProfileScreen.
+      }
     }
     return authSuccess;
   }
@@ -136,6 +144,12 @@ class ServerpodAuthGateway implements CampusAuthGateway {
   @override
   Future<CampusUserProfile> updateFullName(String fullName) {
     return client.userProfile.updateFullName(fullName.trim());
+  }
+
+  @override
+  Future<bool> verifyIsAdmin() async {
+    final role = await client.userProfile.verifyRole();
+    return role.trim().toUpperCase() == 'ADMIN';
   }
 
   @override
@@ -203,7 +217,7 @@ class ServerpodAuthGateway implements CampusAuthGateway {
       return 'The authentication request timed out. Please try again.';
     }
 
-    if (error is SocketException) {
+    if (_looksLikeNetworkError(error)) {
       return 'Cannot reach the CampusFix server. Check your connection and try again.';
     }
 
@@ -214,5 +228,15 @@ class ServerpodAuthGateway implements CampusAuthGateway {
     }
 
     return 'Authentication failed. Please check your details and try again.';
+  }
+
+  bool _looksLikeNetworkError(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('socketexception') ||
+        text.contains('connection refused') ||
+        text.contains('failed host lookup') ||
+        text.contains('clientexception') ||
+        text.contains('xmlhttprequest') ||
+        text.contains('network is unreachable');
   }
 }

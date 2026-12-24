@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -97,9 +97,7 @@ class _AdminResolutionScreenState extends State<AdminResolutionScreen> {
                   children: [
                     for (final row in rows) ...[
                       _ResolutionActionCard(
-                        key: ValueKey(
-                          'res-${row.issue.id}-${row.issue.status}-${row.issue.assignedAdminId}',
-                        ),
+                        key: ValueKey('res-${row.issue.id}'),
                         row: row,
                         controller: widget.controller,
                         onOpenDetail: () => widget.onIssueTap(row.issue),
@@ -173,6 +171,18 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
   }
 
   @override
+  void didUpdateWidget(covariant _ResolutionActionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.row.issue.status != widget.row.issue.status) {
+      _nextStatus = widget.row.issue.status;
+    }
+    if (oldWidget.row.issue.assignedAdminId !=
+        widget.row.issue.assignedAdminId) {
+      _selectedAdminId = widget.row.issue.assignedAdminId;
+    }
+  }
+
+  @override
   void dispose() {
     _remarksController.dispose();
     super.dispose();
@@ -210,18 +220,14 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
 
     setState(() => _saving = true);
     try {
-      if (assignmentChanged) {
-        await widget.controller.assignIssue(issueId, _selectedAdminId);
-      }
-      if (statusChanged) {
-        await widget.controller.updateIssueStatus(
-          issueId,
-          _nextStatus,
-          remarks: remarkText.isEmpty ? null : remarkText,
-        );
-      } else if (remarkText.isNotEmpty) {
-        await widget.controller.addIssueRemark(issueId, remarkText);
-      }
+      await widget.controller.saveAdminResolution(
+        issueId: issueId,
+        assignmentChanged: assignmentChanged,
+        adminId: _selectedAdminId,
+        statusChanged: statusChanged,
+        nextStatus: _nextStatus,
+        remarks: remarkText,
+      );
 
       if (!mounted) return;
       _remarksController.clear();
@@ -287,11 +293,18 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 640;
+                final statusChoices = IssueConstants.statusChoices(
+                  issue.status,
+                );
+                if (!statusChoices.contains(_nextStatus)) {
+                  _nextStatus = issue.status;
+                }
                 final statusField = DropdownButtonFormField<String>(
+                  key: ValueKey('status-${issue.id}-$_nextStatus'),
                   initialValue: _nextStatus,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: [
-                    for (final s in IssueConstants.statusChoices(issue.status))
+                    for (final s in statusChoices)
                       DropdownMenuItem(value: s, child: Text(s)),
                   ],
                   onChanged: _saving
@@ -300,7 +313,13 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
                           if (v != null) setState(() => _nextStatus = v);
                         },
                 );
+                final hasAssignedAdminInList =
+                    _selectedAdminId == null ||
+                    admins.any((a) => a.authUserId == _selectedAdminId);
                 final assigneeField = DropdownButtonFormField<UuidValue?>(
+                  key: ValueKey(
+                    'admin-${issue.id}-$_selectedAdminId-${admins.length}',
+                  ),
                   initialValue: _selectedAdminId,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -312,6 +331,15 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
                       value: null,
                       child: Text('Unassigned'),
                     ),
+                    if (!hasAssignedAdminInList)
+                      DropdownMenuItem<UuidValue?>(
+                        value: _selectedAdminId,
+                        child: Text(
+                          widget.row.assignedAdminName ??
+                              'Assigned Administrator',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     for (final admin in admins)
                       DropdownMenuItem<UuidValue?>(
                         value: admin.authUserId,

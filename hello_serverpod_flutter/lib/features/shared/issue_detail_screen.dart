@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -169,6 +169,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                               const SizedBox(height: AppSpacing.md),
                               _AdminResolutionCard(
                                 issue: issue,
+                                assignedAdminName: detail?.assignedAdminName,
                                 controller: widget.controller!,
                                 onUpdated: _retry,
                               ),
@@ -596,9 +597,11 @@ class _AdminResolutionCard extends StatefulWidget {
     required this.issue,
     required this.controller,
     required this.onUpdated,
+    this.assignedAdminName,
   });
 
   final CampusIssue issue;
+  final String? assignedAdminName;
   final CampusIssueController controller;
   final VoidCallback onUpdated;
 
@@ -667,18 +670,14 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
 
     setState(() => _saving = true);
     try {
-      if (assignmentChanged) {
-        await widget.controller.assignIssue(issueId, _selectedAdminId);
-      }
-      if (statusChanged) {
-        await widget.controller.updateIssueStatus(
-          issueId,
-          _selectedStatus,
-          remarks: remarkText.isEmpty ? null : remarkText,
-        );
-      } else if (remarkText.isNotEmpty) {
-        await widget.controller.addIssueRemark(issueId, remarkText);
-      }
+      await widget.controller.saveAdminResolution(
+        issueId: issueId,
+        assignmentChanged: assignmentChanged,
+        adminId: _selectedAdminId,
+        statusChanged: statusChanged,
+        nextStatus: _selectedStatus,
+        remarks: remarkText,
+      );
 
       if (!mounted) return;
       _remarksController.clear();
@@ -729,6 +728,9 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<UuidValue?>(
+              key: ValueKey(
+                'detail-admin-${widget.issue.id}-$_selectedAdminId-${admins.length}',
+              ),
               initialValue: _selectedAdminId,
               isExpanded: true,
               decoration: const InputDecoration(
@@ -739,6 +741,15 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
                   value: null,
                   child: Text('Unassigned'),
                 ),
+                if (_selectedAdminId != null &&
+                    !admins.any((a) => a.authUserId == _selectedAdminId))
+                  DropdownMenuItem<UuidValue?>(
+                    value: _selectedAdminId,
+                    child: Text(
+                      widget.assignedAdminName ?? 'Assigned Administrator',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 for (final admin in admins)
                   DropdownMenuItem<UuidValue?>(
                     value: admin.authUserId,
@@ -756,6 +767,9 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              key: ValueKey(
+                'detail-status-${widget.issue.id}-$_selectedStatus',
+              ),
               initialValue: _selectedStatus,
               decoration: const InputDecoration(
                 labelText: 'Status',

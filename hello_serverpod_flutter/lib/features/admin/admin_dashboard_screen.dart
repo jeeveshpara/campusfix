@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -55,7 +55,8 @@ class AdminDashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              if (controller.isLoadingAdmin && stats == null)
+              if ((controller.isLoading || controller.isLoadingAdmin) &&
+                  stats == null)
                 const LoadingView(message: 'Loading admin statistics...')
               else if (controller.adminErrorMessage != null && stats == null)
                 ErrorStateView(

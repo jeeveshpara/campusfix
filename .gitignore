@@ -19,7 +19,7 @@ pubspec_overrides.yaml
 .scloud/
 
 # Local secrets, keystores, and database backups (never commit)
-/hello_serverpod_server/config/passwords.yaml
+/campusfix_server/config/passwords.yaml
 **/android/key.properties
 *.keystore
 *.jks

@@ -8,12 +8,12 @@ This guide documents safe migration execution, backup scheduling, backup verific
 
 ## 1. Schema & Migration Baseline
 
-Migrations live under `hello_serverpod_server/migrations/`:
+Migrations live under `campusfix_server/migrations/`:
 1. `20261219112425389` — Initial Serverpod schema
 2. `20261220235258397-campusfix-issues` — `campus_issue` table
 3. `20261221202159079-campusfix-auth-fk-and-audit` — Serverpod Auth Core + Email IDP tables, foreign keys (`campus_issue.studentId`, `campus_issue.assignedAdminId` -> `serverpod_auth_core_user(id)` with `ON DELETE SET NULL`), soft-delete `deletedAt` support, `complaint_status_history` audit trail (`ON DELETE RESTRICT`), and RFC-compliant `gen_random_uuid_v7()`
 
-Migration order is tracked in `hello_serverpod_server/migrations/migration_registry.txt` and recorded in PostgreSQL in `serverpod_migrations`.
+Migration order is tracked in `campusfix_server/migrations/migration_registry.txt` and recorded in PostgreSQL in `serverpod_migrations`.
 
 ---
 

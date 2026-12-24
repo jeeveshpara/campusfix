@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
+import 'admin_login_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
@@ -29,15 +30,45 @@ class RoleLandingScreen extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final bool isDark;
 
-  void _openLogin(BuildContext context, AppRole initialRole) {
+  void _openStudentLogin(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LoginScreen(
-          initialRole: initialRole,
           authGateway: authGateway,
           onAuthenticated: (role) async {
-            Navigator.of(context).pop();
             await onAuthenticated(role);
+            if (context.mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openAdminLogin(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AdminLoginScreen(
+          authGateway: authGateway,
+          onAdminAuthenticated: () async {
+            await onAuthenticated(AppRole.admin);
+            if (context.mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          },
+          onSwitchToStudentLogin: () {
+            Navigator.of(context).pushReplacement(
+              buildStudentLoginRoute(
+                authGateway: authGateway,
+                onStudentAuthenticated: () async {
+                  await onAuthenticated(AppRole.student);
+                  if (context.mounted && Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+            );
           },
         ),
       ),
@@ -50,8 +81,10 @@ class RoleLandingScreen extends StatelessWidget {
         builder: (_) => RegisterScreen(
           authGateway: authGateway,
           onAuthenticated: () async {
-            Navigator.of(context).pop();
             await onAuthenticated(AppRole.student);
+            if (context.mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
           },
         ),
       ),
@@ -63,7 +96,11 @@ class RoleLandingScreen extends StatelessWidget {
       onEnterWorkspace(role);
       return;
     }
-    _openLogin(context, role);
+    if (role == AppRole.admin) {
+      _openAdminLogin(context);
+      return;
+    }
+    _openStudentLogin(context);
   }
 
   @override
@@ -221,8 +258,8 @@ class RoleLandingScreen extends StatelessWidget {
                         accentColor: scheme.secondary,
                         title: 'Admin Portal',
                         subtitle:
-                            'Monitor all complaints, analytics, assignments, and verified resolution workflows.',
-                        badgeLabel: 'Admin Role',
+                            'Separate restricted login for operations staff to triage, assign, and resolve issues.',
+                        badgeLabel: 'Restricted',
                         onTap: () => _openPortal(context, AppRole.admin),
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -230,8 +267,7 @@ class RoleLandingScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: () =>
-                                  _openLogin(context, AppRole.student),
+                              onPressed: () => _openStudentLogin(context),
                               icon: const Icon(Icons.login_rounded, size: 18),
                               label: const Text('Sign In'),
                             ),
@@ -412,9 +448,18 @@ Widget buildAuthScaffold({
   required BuildContext context,
   required String title,
   required Widget child,
+  VoidCallback? onBackToHome,
 }) {
+  final showHomeBack = !Navigator.of(context).canPop() && onBackToHome != null;
   return Scaffold(
     appBar: AppBar(
+      leading: showHomeBack
+          ? IconButton(
+              tooltip: 'Back to CampusFix Home',
+              onPressed: onBackToHome,
+              icon: const Icon(Icons.arrow_back_rounded),
+            )
+          : null,
       title: Text(title),
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),

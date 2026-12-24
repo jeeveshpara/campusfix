@@ -1,5 +1,5 @@
-name: hello_serverpod
-description: A new Flutter project with Serverpod.
+name: campusfix_flutter
+description: CampusFix Flutter Web and Android application.
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `pub publish`. This is preferred for private packages.
@@ -26,10 +26,12 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   flutter_secure_storage: ^11.2.0
   google_fonts: ^8.1.0
-  hello_serverpod_client:
-    path: ../hello_serverpod_client
+  campusfix_client:
+    path: ../campusfix_client
   serverpod_auth_core_client: 4.2.0
   serverpod_auth_idp_client: 4.2.0
   serverpod_flutter: 4.2.0

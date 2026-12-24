@@ -31,7 +31,7 @@ abstract final class IssueConstants {
 
   static const int maxTitleLength = 120;
   static const int maxLocationLength = 120;
-  static const int maxDescriptionLength = 1000;
+  static const int maxDescriptionLength = 2000;
 
   static IconData categoryIcon(String category) {
     switch (category) {

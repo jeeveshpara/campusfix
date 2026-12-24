@@ -182,9 +182,15 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
                   onChanged: c.setCategoryFilter,
                 );
 
+                final locationItems = [
+                  ...locations,
+                  if (c.selectedLocation != null &&
+                      !locations.contains(c.selectedLocation))
+                    c.selectedLocation!,
+                ];
                 final locationDropdown = DropdownButtonFormField<String?>(
                   key: ValueKey(
-                    'loc-${c.selectedLocation}-${locations.length}',
+                    'loc-${c.selectedLocation}-${locationItems.length}',
                   ),
                   initialValue: c.selectedLocation,
                   isExpanded: true,
@@ -197,7 +203,7 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
                       value: null,
                       child: Text('All locations'),
                     ),
-                    for (final loc in locations)
+                    for (final loc in locationItems)
                       DropdownMenuItem<String?>(
                         value: loc,
                         child: Text(

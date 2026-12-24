@@ -47,7 +47,8 @@ class AdminReportsScreen extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.lg),
-              if (controller.isLoadingAdmin && stats == null)
+              if ((controller.isLoading || controller.isLoadingAdmin) &&
+                  stats == null)
                 const LoadingView(message: 'Loading analytics...')
               else if (controller.adminErrorMessage != null && stats == null)
                 ErrorStateView(

@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -407,19 +407,26 @@ class _TrackingIssueCardState extends State<_TrackingIssueCard> {
   @override
   void initState() {
     super.initState();
-    _loadDetail();
+    _initDetailFuture();
   }
 
   @override
   void didUpdateWidget(covariant _TrackingIssueCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.issue.id != widget.issue.id) _loadDetail();
+    if (oldWidget.issue.id != widget.issue.id ||
+        oldWidget.issue.status != widget.issue.status ||
+        oldWidget.issue.updatedAt != widget.issue.updatedAt) {
+      _initDetailFuture();
+    }
   }
 
-  void _loadDetail() {
+  void _initDetailFuture() {
     final id = widget.issue.id;
     _detailFuture = id == null ? null : widget.controller.fetchIssueDetail(id);
-    if (mounted) setState(() {});
+  }
+
+  void _retryDetail() {
+    setState(_initDetailFuture);
   }
 
   @override
@@ -447,7 +454,7 @@ class _TrackingIssueCardState extends State<_TrackingIssueCard> {
                 historyLoading:
                     snapshot.connectionState == ConnectionState.waiting,
                 historyError: error,
-                onRetry: _loadDetail,
+                onRetry: _retryDetail,
                 onOpen: () => widget.onOpen(issue),
               ),
             ),

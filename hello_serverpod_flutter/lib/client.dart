@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart';
 import 'package:serverpod_flutter/serverpod_flutter.dart';
 

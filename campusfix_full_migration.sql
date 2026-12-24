@@ -1,13 +1,13 @@
-﻿-- =============================================================================
+-- =============================================================================
 -- CampusFix Combined Full-Schema SQL Export (FOR REVIEW / FRESH DB ONLY)
--- Source: hello_serverpod_server/migrations/20261221202159079-campusfix-auth-fk-and-audit/definition.sql
+-- Source: campusfix_server/migrations/20261221202159079-campusfix-auth-fk-and-audit/definition.sql
 -- STATUS: NOT APPLIED to any database.
 --
 -- IMPORTANT:
 --   * This file creates ALL 38 tables from scratch (for review or an empty DB).
 --   * To preserve existing rows on an existing CampusFix database, apply the
 --     incremental Serverpod migration instead:
---     hello_serverpod_server/migrations/20261221202159079-campusfix-auth-fk-and-audit/migration.sql
+--     campusfix_server/migrations/20261221202159079-campusfix-auth-fk-and-audit/migration.sql
 -- =============================================================================
 BEGIN;
 
@@ -895,10 +895,10 @@ ALTER TABLE ONLY "serverpod_auth_core_session"
 
 
 --
--- MIGRATION VERSION FOR hello_serverpod
+-- MIGRATION VERSION FOR campusfix
 --
 INSERT INTO "serverpod_migrations" ("module", "version", "timestamp")
-    VALUES ('hello_serverpod', '20261221202159079-campusfix-auth-fk-and-audit', now())
+    VALUES ('campusfix', '20261221202159079-campusfix-auth-fk-and-audit', now())
     ON CONFLICT ("module")
     DO UPDATE SET "version" = '20261221202159079-campusfix-auth-fk-and-audit', "timestamp" = now();
 

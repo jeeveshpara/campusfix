@@ -17,7 +17,7 @@ This document defines environment separation (`development`, `staging`, `product
 
 ## 2. Backend Secrets & Required Keys
 
-Serverpod reads secrets from `hello_serverpod_server/config/passwords.yaml` locally, or from `SERVERPOD_PASSWORD_<key>` environment variables in containers and Serverpod Cloud. Copy `hello_serverpod_server/config/passwords.yaml.example` to `config/passwords.yaml` for local setups (gitignored).
+Serverpod reads secrets from `campusfix_server/config/passwords.yaml` locally, or from `SERVERPOD_PASSWORD_<key>` environment variables in containers and Serverpod Cloud. Copy `campusfix_server/config/passwords.yaml.example` to `config/passwords.yaml` for local setups (gitignored).
 
 | Key (`passwords.yaml` / `scloud password set`) | Minimum Requirement (Verified in Serverpod 4.2) | Purpose |
 |---|---|---|
@@ -59,7 +59,7 @@ openssl rand -hex 64  # jwtHmacSha512PrivateKey
 
 ## 3. Non-Secret Server Configuration (`staging.yaml` & `production.yaml`)
 
-> Note: `.scloudignore` excludes `config/*.yaml` when deploying via `scloud`, because Serverpod Cloud automatically configures hostnames, ports, TLS termination, and database connectivity. For Docker / self-hosted deployments using `hello_serverpod_server/Dockerfile`, update `config/staging.yaml` and `config/production.yaml` before building:
+> Note: `.scloudignore` excludes `config/*.yaml` when deploying via `scloud`, because Serverpod Cloud automatically configures hostnames, ports, TLS termination, and database connectivity. For Docker / self-hosted deployments using `campusfix_server/Dockerfile`, update `config/staging.yaml` and `config/production.yaml` before building:
 
 1. **Public Hostnames & TLS:**
    - Replace `api.examplepod.com`, `insights.examplepod.com`, and `app.examplepod.com` with your real staging/production hostnames (`publicPort: 443`, `publicScheme: https`).
@@ -82,9 +82,9 @@ openssl rand -hex 64  # jwtHmacSha512PrivateKey
 
 ## 4. Flutter Client URL & Build Configuration
 
-`hello_serverpod_flutter/lib/client.dart` resolves the backend endpoint using `serverpod_flutter`'s `getServerUrl()`:
+`campusfix_flutter/lib/client.dart` resolves the backend endpoint using `serverpod_flutter`'s `getServerUrl()`:
 1. First checks compile-time `--dart-define=SERVER_URL=...`.
-2. Otherwise loads `assets/config.json` (in local builds `{"apiUrl": "http://localhost:8080"}`; when served directly by Serverpod's web server, `/assets/assets/config.json` is dynamically served by `AppConfigRoute` in `hello_serverpod_server/lib/server.dart`).
+2. Otherwise loads `assets/config.json` (in local builds `{"apiUrl": "http://localhost:8080"}`; when served directly by Serverpod's web server, `/assets/assets/config.json` is dynamically served by `AppConfigRoute` in `campusfix_server/lib/server.dart`).
 3. Otherwise falls back to `http://$localhost:8080/`.
 
 | Target | Development | Staging / Production |
@@ -97,8 +97,8 @@ openssl rand -hex 64  # jwtHmacSha512PrivateKey
 
 ## 5. Android Signing Environment
 
-Copy `hello_serverpod_flutter/android/key.properties.example` to `hello_serverpod_flutter/android/key.properties` (excluded from Git by `.gitignore` and `android/.gitignore`):
+Copy `campusfix_flutter/android/key.properties.example` to `campusfix_flutter/android/key.properties` (excluded from Git by `.gitignore` and `android/.gitignore`):
 - `storePassword`
 - `keyPassword`
 - `keyAlias`
-- `storeFile` (path relative to `hello_serverpod_flutter/android/`, e.g. `../campusfix-upload-keystore.jks`)
+- `storeFile` (path relative to `campusfix_flutter/android/`, e.g. `../campusfix-upload-keystore.jks`)

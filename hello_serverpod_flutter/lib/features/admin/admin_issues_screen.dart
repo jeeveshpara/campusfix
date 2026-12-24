@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -111,7 +111,8 @@ class AdminIssuesScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              if (controller.isLoadingAdmin && page == null)
+              if ((controller.isLoading || controller.isLoadingAdmin) &&
+                  page == null)
                 const LoadingView(message: 'Loading complaints...')
               else if (controller.adminErrorMessage != null && page == null)
                 ErrorStateView(

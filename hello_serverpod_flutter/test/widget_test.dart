@@ -2,13 +2,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hello_serverpod/core/constants/issue_constants.dart';
-import 'package:hello_serverpod/core/theme/app_theme.dart';
-import 'package:hello_serverpod/features/admin/admin_issues_screen.dart';
-import 'package:hello_serverpod/features/admin/admin_resolution_screen.dart';
-import 'package:hello_serverpod/features/student/student_history_screen.dart';
-import 'package:hello_serverpod/main.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_flutter/core/constants/issue_constants.dart';
+import 'package:campusfix_flutter/core/theme/app_theme.dart';
+import 'package:campusfix_flutter/features/admin/admin_issues_screen.dart';
+import 'package:campusfix_flutter/features/admin/admin_resolution_screen.dart';
+import 'package:campusfix_flutter/features/shell/campus_fix_shell.dart';
+import 'package:campusfix_flutter/features/student/student_history_screen.dart';
+import 'package:campusfix_flutter/main.dart';
+import 'package:campusfix_flutter/state/campus_issue_controller.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import 'campus_issue_controller_test.dart';
 
@@ -61,7 +63,7 @@ void main() {
     ],
   };
 
-  testWidgets('renders Role Landing page and navigates to Login preview', (
+  testWidgets('renders SaaS Homepage and navigates to Student Sign In', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -74,8 +76,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose your workspace'), findsOneWidget);
-    await tester.tap(find.text('Sign In'));
+    expect(find.text('A Better Campus Starts With a Report.'), findsOneWidget);
+    await tester.tap(find.text('Sign In').first);
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
   });
@@ -393,7 +395,7 @@ void main() {
     },
   );
 
-  testWidgets('blocks unverified Student from Admin pages', (
+  testWidgets('blocks unverified Student from Admin pages and hides Admin UI', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -401,15 +403,29 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final controller = CampusIssueController(
+      gateway: FakeCampusIssueGateway(initialIssues: seedIssues),
+    );
     await tester.pumpWidget(
-      MyApp(
-        gateway: FakeCampusIssueGateway(initialIssues: seedIssues),
-        skipLanding: true,
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: CampusFixShell(
+          controller: controller,
+          themeMode: ThemeMode.light,
+          onThemeModeChanged: (_) {},
+          onBackToLanding: () {},
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Admin'));
+    // Student sees only student portal options (no Admin switcher/menu).
+    expect(find.text('Student Portal'), findsOneWidget);
+    expect(find.text('Administrator Portal'), findsNothing);
+    expect(find.text('All Complaints'), findsNothing);
+
+    // Even if role is forced programmatically, Admin screens stay blocked.
+    controller.setRole(AppRole.admin);
     await tester.pumpAndSettle();
 
     expect(find.text('Administrator Access Required'), findsOneWidget);
@@ -417,7 +433,7 @@ void main() {
   });
 
   testWidgets(
-    'renders verified Admin dashboard, 9-col DataTable, and Analytics',
+    'renders verified Admin dashboard, 9-col DataTable, and Analytics only',
     (
       tester,
     ) async {
@@ -449,9 +465,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Admin'));
-      await tester.pumpAndSettle();
-
+      // Verified admin lands directly on Admin panel with no Student switcher
+      expect(find.text('Administrator Portal'), findsOneWidget);
+      expect(find.text('Student Portal'), findsNothing);
+      expect(find.text('My Complaints'), findsNothing);
       expect(find.text('Admin Overview'), findsOneWidget);
       expect(find.text('Submitted Today'), findsOneWidget);
       expect(find.text('Awaiting Attention'), findsOneWidget);
@@ -502,8 +519,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Admin'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Resolution'));
       await tester.pumpAndSettle();
 
@@ -609,15 +624,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Mobile drawer lets verified user enter Admin portal cleanly
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Admin'));
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(390, 100));
-      await tester.pumpAndSettle();
-
       expect(find.text('Admin Overview'), findsOneWidget);
+      expect(find.text('Student Portal'), findsNothing);
 
       await tester.tap(find.text('Complaints'));
       await tester.pumpAndSettle();

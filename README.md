@@ -9,9 +9,9 @@ CampusFix is a Flutter (Web + Android) and Serverpod 4.2 + PostgreSQL campus iss
 
 ## Project Layout
 
-- `hello_serverpod_flutter/` — Responsive Material 3 Flutter app (Web + Android)
-- `hello_serverpod_server/` — Serverpod 4.2 backend (`CampusIssueEndpoint`, `serverpod_auth_idp` JWT/Email auth, PostgreSQL migrations)
-- `hello_serverpod_client/` — Generated Serverpod Dart client (do not edit manually)
+- `campusfix_flutter/` — Responsive Material 3 Flutter app (Web + Android)
+- `campusfix_server/` — Serverpod 4.2 backend (`CampusIssueEndpoint`, `serverpod_auth_idp` JWT/Email auth, PostgreSQL migrations)
+- `campusfix_client/` — Generated Serverpod Dart client (do not edit manually)
 - `.github/workflows/ci.yml` — Automated format, analyze, backend tests, Flutter tests, and Web/Android build verification (no auto-deploy)
 - [CampusFix Complete Project Documentation](CampusFix_Complete_Project_Documentation.md) — Full SRS, architecture, and implementation status
 - [Deployment Guide](DEPLOYMENT.md) — Serverpod Cloud vs alternatives, Web/Android release setup, pre-deploy blockers
@@ -35,14 +35,14 @@ flutter pub get
 ### 3. Configure Local Secrets (Never Commit)
 Copy the template and fill in strong local values:
 ```powershell
-Copy-Item hello_serverpod_server\config\passwords.yaml.example hello_serverpod_server\config\passwords.yaml
+Copy-Item campusfix_server\config\passwords.yaml.example campusfix_server\config\passwords.yaml
 ```
 See [ENVIRONMENT.md](ENVIRONMENT.md) for required key formats (`jwtRefreshTokenHashPepper`, `jwtHmacSha512PrivateKey`, `emailSecretHashPepper`, `adminEmails`).
 
 ### 4. Start Backend & Run Flutter
-Follow [AGENTS.md](AGENTS.md) to run `hello_serverpod_server` (`serverpod runner start` or `dart bin/main.dart --apply-migrations` against your dev database) and launch `hello_serverpod_flutter`:
+Follow [AGENTS.md](AGENTS.md) to run `campusfix_server` (`serverpod runner start` or `dart bin/main.dart --apply-migrations` against your dev database) and launch `campusfix_flutter`:
 ```powershell
-cd hello_serverpod_flutter
+cd campusfix_flutter
 flutter run -d chrome
 ```
 
@@ -59,16 +59,16 @@ flutter test
 
 ```powershell
 # Format & static analysis
-dart format --output=none --set-exit-if-changed hello_serverpod_server/lib hello_serverpod_server/test hello_serverpod_flutter/lib hello_serverpod_flutter/test
-dart analyze hello_serverpod_server hello_serverpod_flutter
+dart format --output=none --set-exit-if-changed campusfix_server/lib campusfix_server/test campusfix_flutter/lib campusfix_flutter/test
+dart analyze campusfix_server campusfix_flutter
 
 # Server unit & isolated ephemeral integration tests
-cd hello_serverpod_server
+cd campusfix_server
 dart test test/campus_issue_validation_test.dart
 dart test test/integration/campus_fix_integration_test.dart
 
 # Flutter tests & release builds
-cd ..\hello_serverpod_flutter
+cd ..\campusfix_flutter
 flutter test
 flutter build web --release --no-pub --base-href / --dart-define=SERVER_URL=https://api.yourcampusdomain.com/
 ```
@@ -78,6 +78,6 @@ flutter build web --release --no-pub --base-href / --dart-define=SERVER_URL=http
 ## Pre-Deployment Checklist
 
 Before deploying to Serverpod Cloud or Play Store, configure these environment items (see [DEPLOYMENT.md](DEPLOYMENT.md)):
-1. Create and link your own Serverpod Cloud project ID in `hello_serverpod_server/scloud.yaml` (do not use `"harshabcd9"`).
+1. Create and link your own Serverpod Cloud project ID in `campusfix_server/scloud.yaml` (do not use `"harshabcd9"`).
 2. Set `jwtRefreshTokenHashPepper`, `jwtHmacSha512PrivateKey`, `emailSecretHashPepper`, and optional `adminEmails` in Serverpod Cloud via `scloud password set`. (Email delivery on Serverpod Cloud uses `ServerpodCloudEmailIdpConfig` automatically; self-hosted deployments can set `emailFrom` + `emailApiKey` / `resendApiKey`.)
-3. Provision a local Android upload keystore + `hello_serverpod_flutter/android/key.properties` for Play Store builds.
+3. Provision a local Android upload keystore + `campusfix_flutter/android/key.properties` for Play Store builds.

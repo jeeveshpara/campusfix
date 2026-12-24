@@ -2,7 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../core/constants/issue_constants.dart';
 import '../data/campus_issue_gateway.dart';
@@ -77,6 +77,9 @@ class CampusIssueController extends ChangeNotifier {
   bool _isLoadingResolution = false;
   String? _resolutionError;
   int _resolutionRequest = 0;
+  int _adminPageRequest = 0;
+  int _loadIssuesRequest = 0;
+  Timer? _searchDebounce;
 
   String _searchQuery = '';
   String? _selectedCategory;
@@ -349,7 +352,11 @@ class CampusIssueController extends ChangeNotifier {
   }
 
   /// Loads authenticated user profile (when signed in) and scoped complaints.
-  Future<void> loadIssues({bool showLoading = true}) async {
+  Future<void> loadIssues({
+    bool showLoading = true,
+    AppRole? targetRoleWhenVerified,
+  }) async {
+    final request = ++_loadIssuesRequest;
     if (showLoading) {
       _isLoading = true;
       _errorMessage = null;
@@ -359,10 +366,23 @@ class CampusIssueController extends ChangeNotifier {
 
     try {
       final profile = await _gateway.getCurrentProfile();
+      if (request != _loadIssuesRequest) return;
       _currentProfile = profile;
+      if (profile != null) {
+        _role = isVerifiedAdmin ? AppRole.admin : AppRole.student;
+      } else if (targetRoleWhenVerified == AppRole.student) {
+        _role = AppRole.student;
+      }
 
-      final fetched = await _gateway.listMyIssues();
-      _issues = fetched;
+      if (isVerifiedAdmin && _role == AppRole.admin) {
+        _issues = const [];
+        await loadAdminData(showLoading: false);
+        if (request != _loadIssuesRequest) return;
+      } else {
+        final fetched = await _gateway.listMyIssues();
+        if (request != _loadIssuesRequest) return;
+        _issues = fetched;
+      }
       _hasLoaded = true;
       _isUnauthorized = false;
       _errorMessage = null;
@@ -374,11 +394,8 @@ class CampusIssueController extends ChangeNotifier {
           )) {
         _selectedLocation = null;
       }
-
-      if (isVerifiedAdmin && _role == AppRole.admin) {
-        await loadAdminData(showLoading: false);
-      }
     } on CampusIssueException catch (error) {
+      if (request != _loadIssuesRequest) return;
       if (error.code == 'unauthorized') {
         _isUnauthorized = true;
         _hasLoaded = false;
@@ -387,14 +404,17 @@ class CampusIssueController extends ChangeNotifier {
       }
       _errorMessage = error.message;
     } catch (error) {
+      if (request != _loadIssuesRequest) return;
       _errorMessage = _friendlyError(
         error,
         fallback:
             'Unable to load complaints. Please check your connection and try again.',
       );
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (request == _loadIssuesRequest) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -441,6 +461,9 @@ class CampusIssueController extends ChangeNotifier {
           .map((row) => row.issue)
           .toList();
       _adminErrorMessage = null;
+      if (_resolutionPage != null) {
+        await loadResolutionPage(offset: _resolutionPage!.offset);
+      }
     } on CampusIssueException catch (error) {
       _adminErrorMessage = error.message;
     } catch (error) {
@@ -457,6 +480,7 @@ class CampusIssueController extends ChangeNotifier {
   /// Loads a specific server-side page for the Admin complaint table.
   Future<void> loadAdminPage({int? offset}) async {
     if (!isVerifiedAdmin) return;
+    final request = ++_adminPageRequest;
     if (offset != null) _adminOffset = offset < 0 ? 0 : offset;
 
     _isLoadingAdmin = true;
@@ -464,7 +488,7 @@ class CampusIssueController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _adminPage = await _gateway.listAllDetailed(
+      final page = await _gateway.listAllDetailed(
         status: _selectedStatus,
         category: _selectedCategory,
         location: _selectedLocation,
@@ -476,15 +500,80 @@ class CampusIssueController extends ChangeNotifier {
         limit: adminPageLimit,
         offset: _adminOffset,
       );
+      if (request == _adminPageRequest) {
+        _adminPage = page;
+      }
     } on CampusIssueException catch (error) {
-      _adminErrorMessage = error.message;
+      if (request == _adminPageRequest) {
+        _adminErrorMessage = error.message;
+      }
     } catch (error) {
-      _adminErrorMessage = _friendlyError(
-        error,
-        fallback: 'Unable to load complaints page. Please try again.',
-      );
+      if (request == _adminPageRequest) {
+        _adminErrorMessage = _friendlyError(
+          error,
+          fallback: 'Unable to load complaints page. Please try again.',
+        );
+      }
     } finally {
-      _isLoadingAdmin = false;
+      if (request == _adminPageRequest) {
+        _isLoadingAdmin = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Applies assignment, status transition, and/or remarks updates sequentially
+  /// before refreshing admin stats and queues once, avoiding mid-flight UI
+  /// remounts when multiple fields change together.
+  Future<void> saveAdminResolution({
+    required int issueId,
+    bool assignmentChanged = false,
+    UuidValue? adminId,
+    bool statusChanged = false,
+    String? nextStatus,
+    String? remarks,
+  }) async {
+    if (!isVerifiedAdmin) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Administrator privileges are required.',
+      );
+    }
+    final cleanRemark = remarks?.trim() ?? '';
+    if (statusChanged &&
+        nextStatus == IssueConstants.statusResolved &&
+        cleanRemark.isEmpty) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Resolution remarks are required when resolving a complaint.',
+      );
+    }
+
+    _isMutatingAdmin = true;
+    notifyListeners();
+    try {
+      CampusIssue? updated;
+      if (assignmentChanged) {
+        updated = await _gateway.assignIssue(issueId, adminId);
+      }
+      if (statusChanged && nextStatus != null) {
+        updated = await _gateway.updateIssueStatus(
+          issueId,
+          nextStatus,
+          remarks: cleanRemark.isEmpty ? null : cleanRemark,
+        );
+      } else if (cleanRemark.isNotEmpty) {
+        updated = await _gateway.addIssueRemark(issueId, cleanRemark);
+      }
+      if (updated != null) {
+        _replaceIssueLocally(updated);
+      }
+      await loadAdminData(showLoading: false);
+      if (_resolutionPage != null) {
+        await loadResolutionPage(offset: _resolutionPage!.offset);
+      }
+    } finally {
+      _isMutatingAdmin = false;
       notifyListeners();
     }
   }
@@ -638,6 +727,9 @@ class CampusIssueController extends ChangeNotifier {
       _hasLoaded = true;
       _isUnauthorized = false;
       _errorMessage = null;
+      if (isVerifiedAdmin && _role == AppRole.admin) {
+        unawaited(loadAdminData(showLoading: false));
+      }
       return created;
     } on CampusIssueException catch (error) {
       if (error.code == 'unauthorized') {
@@ -670,6 +762,18 @@ class CampusIssueController extends ChangeNotifier {
     _visibleCount = pageSize;
     _adminOffset = 0;
     notifyListeners();
+    _searchDebounce?.cancel();
+    if (_role == AppRole.admin && isVerifiedAdmin) {
+      if (query.trim().isEmpty) {
+        unawaited(loadAdminPage(offset: 0));
+      } else {
+        _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+          if (_role == AppRole.admin && isVerifiedAdmin) {
+            unawaited(loadAdminPage(offset: 0));
+          }
+        });
+      }
+    }
   }
 
   void setCategoryFilter(String? category) {
@@ -695,14 +799,25 @@ class CampusIssueController extends ChangeNotifier {
   }
 
   void setLocationFilter(String? location) {
-    if (_selectedLocation == location) return;
-    _selectedLocation = location;
+    final normalized = _normalizeLocationSelection(location);
+    if (_selectedLocation == normalized) return;
+    _selectedLocation = normalized;
     _visibleCount = pageSize;
     _adminOffset = 0;
     notifyListeners();
     if (_role == AppRole.admin && isVerifiedAdmin) {
       unawaited(loadAdminPage(offset: 0));
     }
+  }
+
+  String? _normalizeLocationSelection(String? location) {
+    if (location == null || location.trim().isEmpty) return null;
+    for (final available in availableLocations) {
+      if (available.toLowerCase() == location.trim().toLowerCase()) {
+        return available;
+      }
+    }
+    return location.trim();
   }
 
   void setDateRangeFilter(DateTimeRange? range) {
@@ -743,7 +858,7 @@ class CampusIssueController extends ChangeNotifier {
     _searchQuery = '';
     _selectedCategory = category;
     _selectedStatus = status;
-    _selectedLocation = location;
+    _selectedLocation = _normalizeLocationSelection(location);
     _selectedDateRange = dateRange;
     _adminOnlyUnassigned = onlyUnassigned;
     _adminAssignedFilter = null;
@@ -780,6 +895,10 @@ class CampusIssueController extends ChangeNotifier {
 
   /// Clears user, complaint, and admin caches upon sign-out.
   void clearSession() {
+    _searchDebounce?.cancel();
+    _loadIssuesRequest++;
+    _adminPageRequest++;
+    _resolutionRequest++;
     _issues = const [];
     _currentProfile = null;
     _isLoading = false;
@@ -798,7 +917,18 @@ class CampusIssueController extends ChangeNotifier {
     _adminOffset = 0;
     _adminErrorMessage = null;
     _resolutionPage = null;
+    _resolutionView = AdminQueueView.open;
+    _isLoadingResolution = false;
     _resolutionError = null;
+    _searchQuery = '';
+    _selectedCategory = null;
+    _selectedStatus = null;
+    _selectedLocation = null;
+    _selectedDateRange = null;
+    _sortOrder = IssueSortOrder.newestFirst;
+    _visibleCount = pageSize;
+    _lastSubmissionFingerprint = null;
+    _lastSuccessfulSubmissionAt = null;
     _role = AppRole.student;
     notifyListeners();
   }
@@ -833,5 +963,11 @@ class CampusIssueController extends ChangeNotifier {
       return 'Cannot reach the CampusFix server. Make sure the backend is running and try again.';
     }
     return fallback;
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 }

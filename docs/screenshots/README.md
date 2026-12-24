@@ -22,7 +22,7 @@ do not represent production records or authenticated production workflows.
 | Profile | [Profile screen](preview_profile.png) |
 | Settings | [Preferences](preview_settings.png) |
 
-Regenerate the previews from the hello_serverpod_flutter directory.
+Regenerate the previews from the campusfix_flutter directory.
 
 ~~~sh
 flutter test --no-pub --dart-define=CAPTURE_UI=true test/ui_preview_capture_test.dart

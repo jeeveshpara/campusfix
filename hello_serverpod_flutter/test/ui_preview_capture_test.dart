@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_serverpod/core/theme/app_theme.dart';
-import 'package:hello_serverpod/main.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_flutter/core/theme/app_theme.dart';
+import 'package:campusfix_flutter/features/student/student_history_screen.dart';
+import 'package:campusfix_flutter/main.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import 'campus_issue_controller_test.dart' show FakeCampusIssueGateway;
 
@@ -77,7 +78,11 @@ void main() {
         ],
     };
     CampusUserProfile profile(String role) => CampusUserProfile(
-      authUserId: UuidValue.fromString('01900000-0000-7000-8000-000000000099'),
+      authUserId: UuidValue.fromString(
+        role == 'ADMIN'
+            ? '01900000-0000-7000-8000-000000000099'
+            : '01900000-0000-7000-8000-000000000001',
+      ),
       fullName: 'Jordan Lee',
       email: 'jordan@example.test',
       role: role,
@@ -134,6 +139,16 @@ void main() {
     await save('submit_complaint');
     await tester.tap(find.text('My Complaints').first);
     await save('my_complaints');
+    await tester.scrollUntilVisible(
+      find.text('Wi-Fi outage in Library'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(StudentHistoryScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.tap(find.text('Wi-Fi outage in Library').first);
     await save('complaint_detail');
     await tester.pageBack();
@@ -145,7 +160,6 @@ void main() {
     await tester.tap(find.text('Settings').first);
     await save('settings');
     await render('ADMIN');
-    await tester.tap(find.text('Admin').first);
     await save('admin_dashboard');
     await tester.tap(find.text('All Complaints').first);
     await save('admin_complaints');
@@ -162,7 +176,7 @@ void main() {
         ),
       ),
     );
-    await save('role_landing');
+    await save('homepage_desktop');
     await tester.tap(find.text('Sign In').first);
     await save('login');
     await tester.tap(find.text('Forgot password?'));
@@ -171,9 +185,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Register').first);
+    await tester.tap(find.text('Get Started').first);
     await save('registration');
     tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundaryKey,
+        child: MyApp(
+          key: const ValueKey('landing-mobile'),
+          gateway: FakeCampusIssueGateway(),
+        ),
+      ),
+    );
+    await save('homepage_mobile');
     await render('STUDENT');
     await save('mobile_dashboard');
   }, skip: !capture);

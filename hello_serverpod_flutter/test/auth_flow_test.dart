@@ -1,12 +1,13 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hello_serverpod/auth/persistent_auth_storage.dart';
-import 'package:hello_serverpod/core/theme/app_theme.dart';
-import 'package:hello_serverpod/main.dart';
-import 'package:hello_serverpod/data/auth_gateway.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_flutter/auth/persistent_auth_storage.dart';
+import 'package:campusfix_flutter/core/theme/app_theme.dart';
+import 'package:campusfix_flutter/main.dart';
+import 'package:campusfix_flutter/data/auth_gateway.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart';
 
 import 'campus_issue_controller_test.dart';
@@ -166,6 +167,9 @@ class FakeCampusAuthGateway implements CampusAuthGateway {
   }
 
   @override
+  Future<bool> verifyIsAdmin() async => onSignedInRole.toUpperCase() == 'ADMIN';
+
+  @override
   Future<void> logout({bool allDevices = false}) async {
     authenticated = false;
     loggedOutAllDevices = allDevices;
@@ -226,10 +230,8 @@ void main() {
 
   group('Milestone 6 Auth UI wiring', () {
     testWidgets(
-      'LoginScreen authenticates, shows errors, and respects verified role',
-      (
-        tester,
-      ) async {
+      'LoginScreen serves student login only without Admin toggle',
+      (tester) async {
         tester.view.physicalSize = const Size(1280, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -250,6 +252,9 @@ void main() {
         await tester.tap(find.text('Sign In'));
         await tester.pumpAndSettle();
 
+        expect(find.text('Student Sign In'), findsOneWidget);
+        expect(find.text('Admin'), findsNothing);
+
         final fields = find.byType(TextFormField);
         await tester.enterText(fields.at(0), 'student@campus.test');
         await tester.enterText(fields.at(1), 'Password123!');
@@ -258,15 +263,201 @@ void main() {
 
         expect(find.text('Incorrect email or password.'), findsOneWidget);
 
-        // Even if user toggles Admin on Login, server STUDENT profile routes to Student.
         authGateway.loginShouldFailInvalid = false;
-        await tester.tap(find.text('Admin'));
-        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
         await tester.pumpAndSettle();
 
         expect(find.text('Welcome back, Aarav Patel'), findsOneWidget);
         expect(authGateway.lastRememberMe, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Dedicated AdminLoginScreen rejects students and admits verified admins',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final issueGateway = FakeCampusIssueGateway();
+        final authGateway = FakeCampusAuthGateway(
+          onSignedInRole: 'STUDENT',
+          issueGateway: issueGateway,
+        );
+
+        await tester.pumpWidget(
+          MyApp(gateway: issueGateway, authGateway: authGateway),
+        );
+        await tester.pumpAndSettle();
+
+        // Scroll to and open separate Admin Portal login screen
+        final adminCta = find.text('Administrator Sign In');
+        await tester.ensureVisible(adminCta);
+        await tester.pumpAndSettle();
+        await tester.tap(adminCta);
+        await tester.pumpAndSettle();
+        expect(find.text('Administrator Sign In'), findsOneWidget);
+        expect(find.text('Create account'), findsNothing);
+
+        // Non-admin student account is denied and logged out immediately
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), 'student@campus.test');
+        await tester.enterText(fields.at(1), 'Password123!');
+        await tester.ensureVisible(
+          find.widgetWithText(FilledButton, 'Sign In to Admin Portal'),
+        );
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Sign In to Admin Portal'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining(
+            'Access denied: this account does not have administrator',
+          ),
+          findsOneWidget,
+        );
+        expect(authGateway.authenticated, isFalse);
+
+        // Verified admin account logs cleanly into Admin Overview
+        authGateway.onSignedInRole = 'ADMIN';
+        await tester.enterText(fields.at(0), 'admin@campus.test');
+        await tester.enterText(fields.at(1), 'AdminPass123!');
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Sign In to Admin Portal'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(authGateway.authenticated, isTrue);
+        expect(find.text('Admin Overview'), findsOneWidget);
+        expect(find.text('Administrator Portal'), findsOneWidget);
+        expect(find.text('Student Portal'), findsNothing);
+        expect(find.text('My Complaints'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Direct initialAdminPortal route launches AdminLoginScreen and switches URL/screen cleanly',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final recordedRoutes = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.navigation, (call) async {
+              if (call.method == 'routeInformationUpdated') {
+                final args = call.arguments as Map<Object?, Object?>?;
+                final uri = args?['uri']?.toString();
+                if (uri != null) recordedRoutes.add(uri);
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.navigation, null);
+        });
+
+        final issueGateway = FakeCampusIssueGateway();
+        final authGateway = FakeCampusAuthGateway(
+          onSignedInRole: 'ADMIN',
+          issueGateway: issueGateway,
+        );
+
+        await tester.pumpWidget(
+          MyApp(
+            gateway: issueGateway,
+            authGateway: authGateway,
+            initialAdminPortal: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Administrator Sign In'), findsOneWidget);
+        expect(recordedRoutes.last, '/admin');
+
+        await tester.tap(find.text('Not an administrator? Student Sign In'));
+        await tester.pumpAndSettle();
+        expect(find.text('Student Sign In'), findsOneWidget);
+        expect(recordedRoutes.last, '/login');
+
+        await tester.tap(find.byTooltip('Back to CampusFix Home'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('A Better Campus Starts With a Report.'),
+          findsOneWidget,
+        );
+        expect(recordedRoutes.last, '/');
+      },
+    );
+
+    testWidgets(
+      'Direct /register and /forgot-password routes open dedicated pages and switch routes cleanly',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final recordedRoutes = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.navigation, (call) async {
+              if (call.method == 'routeInformationUpdated') {
+                final args = call.arguments as Map<Object?, Object?>?;
+                final uri = args?['uri']?.toString();
+                if (uri != null) recordedRoutes.add(uri);
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.navigation, null);
+        });
+
+        final issueGateway = FakeCampusIssueGateway();
+        final authGateway = FakeCampusAuthGateway(issueGateway: issueGateway);
+
+        await tester.pumpWidget(
+          MyApp(
+            key: const ValueKey('direct-register'),
+            gateway: issueGateway,
+            authGateway: authGateway,
+            initialRoutePath: '/register',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Create your CampusFix account'), findsOneWidget);
+        expect(recordedRoutes.last, '/register');
+
+        await tester.tap(find.text('Sign In'));
+        await tester.pumpAndSettle();
+        expect(find.text('Student Sign In'), findsOneWidget);
+        expect(recordedRoutes.last, '/login');
+
+        await tester.tap(find.text('Forgot password?'));
+        await tester.pumpAndSettle();
+        expect(find.text('Forgot your password?'), findsOneWidget);
+        expect(recordedRoutes.last, '/forgot-password');
+
+        await tester.pumpWidget(
+          MyApp(
+            key: const ValueKey('direct-forgot'),
+            gateway: issueGateway,
+            authGateway: authGateway,
+            initialRoutePath: '/forgot-password',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Forgot your password?'), findsOneWidget);
+        expect(recordedRoutes.last, '/forgot-password');
+
+        await tester.tap(find.text('Sign In'));
+        await tester.pumpAndSettle();
+        expect(find.text('Student Sign In'), findsOneWidget);
+        expect(recordedRoutes.last, '/login');
       },
     );
 
@@ -288,7 +479,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Register'));
+        await tester.tap(find.text('Get Started').first);
         await tester.pumpAndSettle();
 
         final step1Fields = find.byType(TextFormField);
@@ -386,6 +577,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Admin Overview'), findsOneWidget);
+      // Both sidebar and top bar expose Logout directly from the workspace.
+      expect(find.text('Logout'), findsNWidgets(2));
 
       await tester.tap(find.text('Profile').first);
       await tester.pumpAndSettle();
@@ -394,7 +587,120 @@ void main() {
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
       expect(authGateway.authenticated, isFalse);
-      expect(find.text('Choose your workspace'), findsOneWidget);
+      expect(
+        find.text('A Better Campus Starts With a Report.'),
+        findsOneWidget,
+      );
     });
+
+    testWidgets(
+      'Supports direct Logout from shell top bar and authenticated homepage',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final issueGateway = FakeCampusIssueGateway(
+          profile: CampusUserProfile(
+            authUserId: UuidValue.fromString(
+              '01900000-0000-7000-8000-000000000099',
+            ),
+            fullName: 'Ops Admin',
+            email: 'admin@campus.test',
+            role: 'ADMIN',
+            createdAt: DateTime.utc(2026, 12, 1),
+            isBlocked: false,
+          ),
+        );
+        final authGateway = FakeCampusAuthGateway(
+          authenticated: true,
+          onSignedInRole: 'ADMIN',
+          issueGateway: issueGateway,
+        );
+
+        await tester.pumpWidget(
+          MyApp(gateway: issueGateway, authGateway: authGateway),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate back to homepage while still signed in: Logout stays visible,
+        // and Admin-only homepage actions hide student-only CTAs.
+        await tester.tap(find.text('CampusFix Home'));
+        await tester.pumpAndSettle();
+        expect(find.text('Admin Dashboard'), findsWidgets);
+        expect(find.text('Logout'), findsWidgets);
+        expect(find.text('Student Sign In'), findsNothing);
+        expect(find.text('Report Your First Issue'), findsNothing);
+
+        // Return to workspace and log out from the top bar directly.
+        await tester.tap(find.text('Admin Dashboard').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Logout').last);
+        await tester.pumpAndSettle();
+
+        expect(authGateway.authenticated, isFalse);
+        expect(
+          find.text('A Better Campus Starts With a Report.'),
+          findsOneWidget,
+        );
+        expect(find.text('Logout'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'AdminResolutionScreen handles former-admin assignment without dropdown crash',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final formerAdminId = UuidValue.fromString(
+          '01900000-0000-7000-8000-000000000777',
+        );
+        final activeAdminId = UuidValue.fromString(
+          '01900000-0000-7000-8000-000000000099',
+        );
+        final issueGateway = FakeCampusIssueGateway(
+          initialIssues: [
+            CampusIssue(
+              id: 50,
+              title: 'Lab air conditioning leak',
+              description: 'Water pooling under lab AC unit.',
+              category: 'Other',
+              location: 'Science Lab 2',
+              status: 'Pending',
+              assignedAdminId: formerAdminId,
+              createdAt: DateTime.utc(2026, 12, 23, 8),
+            ),
+          ],
+          profile: CampusUserProfile(
+            authUserId: activeAdminId,
+            fullName: 'Ops Admin',
+            email: 'admin@campus.test',
+            role: 'ADMIN',
+            createdAt: DateTime.utc(2026, 12, 1),
+            isBlocked: false,
+          ),
+        );
+        final authGateway = FakeCampusAuthGateway(
+          authenticated: true,
+          onSignedInRole: 'ADMIN',
+          issueGateway: issueGateway,
+        );
+
+        await tester.pumpWidget(
+          MyApp(gateway: issueGateway, authGateway: authGateway),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Resolution'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Lab air conditioning leak'), findsOneWidget);
+        expect(find.text('Ops Admin'), findsWidgets);
+      },
+    );
   });
 }

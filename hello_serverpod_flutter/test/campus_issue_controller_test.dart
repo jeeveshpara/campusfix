@@ -1,10 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_serverpod/core/constants/issue_constants.dart';
-import 'package:hello_serverpod/data/campus_issue_gateway.dart';
-import 'package:hello_serverpod/state/campus_issue_controller.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_flutter/core/constants/issue_constants.dart';
+import 'package:campusfix_flutter/data/campus_issue_gateway.dart';
+import 'package:campusfix_flutter/state/campus_issue_controller.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 class FakeCampusIssueGateway implements CampusIssueGateway {
   FakeCampusIssueGateway({
@@ -154,9 +154,30 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
         message: 'Administrator privileges are required for this action.',
       );
     }
+    final q = query?.trim().toLowerCase();
     final filtered = _issues.where((issue) {
       if (status != null && issue.status != status) return false;
       if (category != null && issue.category != category) return false;
+      if (location != null &&
+          !issue.location.toLowerCase().contains(location.toLowerCase())) {
+        return false;
+      }
+      if (startDate != null &&
+          issue.createdAt.toUtc().isBefore(startDate.toUtc())) {
+        return false;
+      }
+      if (endDate != null && issue.createdAt.toUtc().isAfter(endDate.toUtc())) {
+        return false;
+      }
+      if (q != null && q.isNotEmpty) {
+        final idMatch = int.tryParse(q.replaceFirst('#', '')) == issue.id;
+        final textMatch =
+            issue.title.toLowerCase().contains(q) ||
+            issue.description.toLowerCase().contains(q) ||
+            issue.location.toLowerCase().contains(q) ||
+            issue.category.toLowerCase().contains(q);
+        if (!idMatch && !textMatch) return false;
+      }
       if (onlyUnassigned && issue.assignedAdminId != null) return false;
       if (onlyAssigned && issue.assignedAdminId == null) return false;
       if (openOnly && issue.status == IssueConstants.statusResolved) {
@@ -770,6 +791,110 @@ void main() {
       );
       expect(resolved.status, IssueConstants.statusResolved);
       expect(resolved.resolutionRemarks, 'Replaced router switch.');
+
+      // Combined assignment + status change + debounced admin search reload
+      await adminController.saveAdminResolution(
+        issueId: 2,
+        assignmentChanged: true,
+        adminId: adminId,
+        statusChanged: true,
+        nextStatus: IssueConstants.statusResolved,
+        remarks: 'Replaced hallway bulb.',
+      );
+      final updated2 = adminController.adminPage!.items
+          .firstWhere((r) => r.issue.id == 2)
+          .issue;
+      expect(updated2.assignedAdminId, adminId);
+      expect(updated2.status, IssueConstants.statusResolved);
+
+      adminController.setSearchQuery('Reading');
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(adminController.adminPage!.items.length, 1);
+      expect(adminController.adminPage!.items.single.issue.id, 1);
+
+      adminController.setSearchQuery('');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(adminController.adminPage!.totalCount, 3);
+    },
+  );
+
+  test(
+    'clearSession resets filters, sort order, and duplicate guard',
+    () async {
+      final gateway = FakeCampusIssueGateway();
+      final controller = CampusIssueController(gateway: gateway);
+
+      controller.setSearchQuery('Wi-Fi');
+      controller.setCategoryFilter('Wi-Fi');
+      controller.setStatusFilter(IssueConstants.statusPending);
+      controller.setLocationFilter('Library');
+      controller.setSortOrder(IssueSortOrder.oldestFirst);
+
+      await controller.submitIssue(
+        title: 'Router down',
+        description: 'Second floor AP offline.',
+        category: 'Wi-Fi',
+        location: 'Library',
+      );
+      expect(controller.hasActiveFilters, isTrue);
+
+      controller.clearSession();
+
+      expect(controller.hasActiveFilters, isFalse);
+      expect(controller.searchQuery, isEmpty);
+      expect(controller.selectedCategory, isNull);
+      expect(controller.selectedStatus, isNull);
+      expect(controller.selectedLocation, isNull);
+      expect(controller.sortOrder, IssueSortOrder.newestFirst);
+
+      // Next signed-in user is not blocked by the previous user's fingerprint.
+      final created = await controller.submitIssue(
+        title: 'Router down',
+        description: 'Second floor AP offline.',
+        category: 'Wi-Fi',
+        location: 'Library',
+      );
+      expect(created, isNotNull);
+    },
+  );
+
+  test(
+    'clearSession resets filters, sort order, and duplicate guard',
+    () async {
+      final gateway = FakeCampusIssueGateway();
+      final controller = CampusIssueController(gateway: gateway);
+
+      controller.setSearchQuery('Wi-Fi');
+      controller.setCategoryFilter('Wi-Fi');
+      controller.setStatusFilter(IssueConstants.statusPending);
+      controller.setLocationFilter('Library');
+      controller.setSortOrder(IssueSortOrder.oldestFirst);
+
+      await controller.submitIssue(
+        title: 'Router down',
+        description: 'Second floor AP offline.',
+        category: 'Wi-Fi',
+        location: 'Library',
+      );
+      expect(controller.hasActiveFilters, isTrue);
+
+      controller.clearSession();
+
+      expect(controller.hasActiveFilters, isFalse);
+      expect(controller.searchQuery, isEmpty);
+      expect(controller.selectedCategory, isNull);
+      expect(controller.selectedStatus, isNull);
+      expect(controller.selectedLocation, isNull);
+      expect(controller.sortOrder, IssueSortOrder.newestFirst);
+
+      // Next signed-in user is not blocked by the previous user's fingerprint.
+      final created = await controller.submitIssue(
+        title: 'Router down',
+        description: 'Second floor AP offline.',
+        category: 'Wi-Fi',
+        location: 'Library',
+      );
+      expect(created, isNotNull);
     },
   );
 }

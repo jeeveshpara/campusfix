@@ -1,10 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:flutter/services.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
+import 'login_screen.dart';
 import 'role_landing_screen.dart';
 
 /// Multi-step email/password account registration screen wired to Serverpod
@@ -15,10 +17,14 @@ class RegisterScreen extends StatefulWidget {
     super.key,
     required this.authGateway,
     required this.onAuthenticated,
+    this.onSwitchToSignIn,
+    this.onBackToHome,
   });
 
   final CampusAuthGateway authGateway;
   final Future<void> Function() onAuthenticated;
+  final VoidCallback? onSwitchToSignIn;
+  final VoidCallback? onBackToHome;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -154,6 +160,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return buildAuthScaffold(
       context: context,
       title: 'Create Account',
+      onBackToHome: widget.onBackToHome,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -349,6 +356,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ? 'Sending verification code...'
                               : 'Create Account',
                         ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Already have an account?',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          TextButton(
+                            onPressed: _isSubmitting
+                                ? null
+                                : () {
+                                    final switchFn = widget.onSwitchToSignIn;
+                                    if (switchFn != null) {
+                                      switchFn();
+                                      return;
+                                    }
+                                    SystemNavigator.routeInformationUpdated(
+                                      uri: Uri(path: '/login'),
+                                      replace: true,
+                                    );
+                                    Navigator.of(context).pushReplacement(
+                                      MaterialPageRoute<void>(
+                                        settings: const RouteSettings(
+                                          name: '/login',
+                                        ),
+                                        builder: (_) => LoginScreen(
+                                          authGateway: widget.authGateway,
+                                          onAuthenticated: (_) =>
+                                              widget.onAuthenticated(),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                            child: const Text('Sign In'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

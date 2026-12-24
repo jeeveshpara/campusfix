@@ -1,6 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hello_serverpod_client/hello_serverpod_client.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
@@ -16,9 +16,13 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({
     super.key,
     required this.authGateway,
+    this.onBackToSignIn,
+    this.onBackToHome,
   });
 
   final CampusAuthGateway authGateway;
+  final VoidCallback? onBackToSignIn;
+  final VoidCallback? onBackToHome;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -142,6 +146,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return buildAuthScaffold(
       context: context,
       title: 'Reset Password',
+      onBackToHome: widget.onBackToHome ?? widget.onBackToSignIn,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -176,7 +181,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    final back = widget.onBackToSignIn;
+                    if (back != null) {
+                      back();
+                    } else if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
+                  },
                   child: const Text('Back to Sign In'),
                 ),
               ],
@@ -231,6 +243,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       _isSubmitting ? 'Sending code...' : 'Send Reset Code',
                     ),
                   ),
+                  if (widget.onBackToSignIn != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Remembered your password?',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        TextButton(
+                          onPressed: _isSubmitting
+                              ? null
+                              : widget.onBackToSignIn,
+                          child: const Text('Sign In'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

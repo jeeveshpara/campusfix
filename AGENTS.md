@@ -2,7 +2,7 @@
 
 This project is a Flutter app (frontend) backed by a Serverpod server (backend). Always build the app's backend with Serverpod.
 
-The server and Flutter app run under the Serverpod runner, a background process per server package. The user attaches to it with `serverpod start`. There is no need to check if the server is running: make the changes and call the `serverpod` MCP tools as needed. If the server is not running, an informative error message will be received from the MCP server. Then call `tail_runner_logs` to learn whether it is still starting or why it stopped. If nothing is running, start it with `serverpod runner start` in `hello_serverpod_server`, which returns once the server is up and leaves it running for the user to attach to. If it fails, fix the cause it reports (a build error, a port held by another process, Docker) instead of retrying; only a `serverpod runner start` your shell killed on a timeout is run again, since the runner keeps starting. Flutter apps declared with `auto_launch` launch once the user attaches; launch any app before that with the MCP tool `spawn_flutter_app`. Leave the runner running, and run `serverpod runner stop` only when asked.
+The server and Flutter app run under the Serverpod runner, a background process per server package. The user attaches to it with `serverpod start`. There is no need to check if the server is running: make the changes and call the `serverpod` MCP tools as needed. If the server is not running, an informative error message will be received from the MCP server. Then call `tail_runner_logs` to learn whether it is still starting or why it stopped. If nothing is running, start it with `serverpod runner start` in `campusfix_server`, which returns once the server is up and leaves it running for the user to attach to. If it fails, fix the cause it reports (a build error, a port held by another process, Docker) instead of retrying; only a `serverpod runner start` your shell killed on a timeout is run again, since the runner keeps starting. Flutter apps declared with `auto_launch` launch once the user attaches; launch any app before that with the MCP tool `spawn_flutter_app`. Leave the runner running, and run `serverpod runner stop` only when asked.
 
 While running, the runner watches for file changes to run incremental code generation and hot reload both the server and the Flutter app. `serverpod runner status` prints its state and the server addresses, which are not always the configured ports when another Serverpod runner on the machine holds them.
 
@@ -17,7 +17,7 @@ ALWAYS use the MCP server instead of the command line for the tasks below. The `
 - `spawn_flutter_app` to start a Flutter app declared under `serverpod: flutter_apps:` in the server `pubspec.yaml`.
 - `get_flutter_app_dtd` (Dart tooling daemon) for connecting to the app through the `dart` MCP.
 
-NEVER edit generated code. The server's `lib/src/generated/` directory and the whole `hello_serverpod_client` package are rewritten by the code generator. Change the `.spy.yaml` models, the endpoints, or `lib/server.dart` instead.
+NEVER edit generated code. The server's `lib/src/generated/` directory and the whole `campusfix_client` package are rewritten by the code generator. Change the `.spy.yaml` models, the endpoints, or `lib/server.dart` instead.
 
 Only when the MCP is not available or `serverpod runner start` cannot bring the server up, fall back to the CLI in the server package:
 
@@ -48,8 +48,8 @@ statuses, and view operational reports.
 The Flutter app lives in `hello_serverpod_flutter`. Its complaint state and
 Serverpod adapter are in `lib/state/` and `lib/data/`, with screens under
 `lib/features/`. The Serverpod complaint models, validation, and endpoints
-live in `hello_serverpod_server/lib/src/campus_issues/`. The generated client
-is in `hello_serverpod_client`.
+live in `campusfix_server/lib/src/campus_issues/`. The generated client
+is in `campusfix_client`.
 
 The project requirements and roadmap are in
 `CampusFix_Complete_Project_Documentation.md`. Keep its status and verification
