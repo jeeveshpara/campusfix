@@ -46,11 +46,42 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
 
   Future<void> _pickDateRange() async {
     final now = DateTime.now();
+    final firstDate = DateTime(2024);
+    final lastDate = DateTime(now.year + 1, 12, 31);
+    final current = widget.controller.selectedDateRange;
+    final initialRange = current == null
+        ? null
+        : DateTimeRange(
+            start:
+                DateTime(
+                  current.start.year,
+                  current.start.month,
+                  current.start.day,
+                ).isBefore(firstDate)
+                ? firstDate
+                : DateTime(
+                    current.start.year,
+                    current.start.month,
+                    current.start.day,
+                  ),
+            end:
+                DateTime(
+                  current.end.year,
+                  current.end.month,
+                  current.end.day,
+                ).isAfter(lastDate)
+                ? lastDate
+                : DateTime(
+                    current.end.year,
+                    current.end.month,
+                    current.end.day,
+                  ),
+          );
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2024),
-      lastDate: now,
-      initialDateRange: widget.controller.selectedDateRange,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialDateRange: initialRange,
       helpText: 'Filter by submission date',
     );
     if (mounted && picked != null) {

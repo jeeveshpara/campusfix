@@ -169,6 +169,26 @@ void main() {
           ),
         );
         await expectLater(
+          () => endpoints.idea.list(sessionBuilder),
+          throwsA(
+            isA<CampusIssueException>().having(
+              (e) => e.code,
+              'code',
+              'unauthorized',
+            ),
+          ),
+        );
+        await expectLater(
+          () => endpoints.idea.create(sessionBuilder, 'Test', 'other'),
+          throwsA(
+            isA<CampusIssueException>().having(
+              (e) => e.code,
+              'code',
+              'unauthorized',
+            ),
+          ),
+        );
+        await expectLater(
           () => endpoints.campusIssue.listAllDetailed(
             sessionBuilder,
             onlyUnassigned: false,
@@ -662,6 +682,26 @@ void main() {
         );
         await expectLater(
           () => endpoints.campusIssue.getStats(sessionBuilder),
+          throwsA(
+            isA<CampusIssueException>().having(
+              (e) => e.code,
+              'code',
+              'unauthorized',
+            ),
+          ),
+        );
+        await expectLater(
+          () => endpoints.idea.list(sessionBuilder),
+          throwsA(
+            isA<CampusIssueException>().having(
+              (e) => e.code,
+              'code',
+              'unauthorized',
+            ),
+          ),
+        );
+        await expectLater(
+          () => endpoints.idea.create(sessionBuilder, 'Test', 'other'),
           throwsA(
             isA<CampusIssueException>().having(
               (e) => e.code,

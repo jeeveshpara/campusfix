@@ -6,6 +6,7 @@ import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../core/widgets/state_views.dart';
 import '../../state/campus_issue_controller.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../admin/admin_issues_screen.dart';
@@ -244,6 +245,19 @@ class _CampusFixShellState extends State<CampusFixShell> {
         final isDark = Theme.of(context).brightness == Brightness.dark;
 
         final isVerifiedAdmin = widget.controller.isVerifiedAdmin;
+        final isInitialSessionLoading =
+            !widget.controller.hasLoaded &&
+            widget.controller.isLoading &&
+            widget.controller.currentProfile == null &&
+            widget.controller.errorMessage == null;
+        if (isInitialSessionLoading) {
+          return const Scaffold(
+            body: SafeArea(
+              child: LoadingView(message: 'Loading CampusFix workspace...'),
+            ),
+          );
+        }
+
         final body = isAdmin
             ? (!isVerifiedAdmin
                   ? Center(

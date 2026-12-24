@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:serverpod/serverpod.dart';
 
+import '../auth/campus_fix_auth.dart';
 import '../generated/protocol.dart';
 
 /// A small database-backed API for collecting and discovering project ideas.
@@ -15,6 +16,7 @@ class IdeaEndpoint extends Endpoint {
 
   /// Stores an idea and returns the saved database row.
   Future<Idea> create(Session session, String title, String category) async {
+    requireAuthUserId(session);
     final cleanedTitle = title.trim();
     final cleanedCategory = category.trim();
     if (cleanedTitle.isEmpty || cleanedCategory.isEmpty) {
@@ -33,11 +35,13 @@ class IdeaEndpoint extends Endpoint {
 
   /// Lists the most recently created ideas.
   Future<List<Idea>> list(Session session) {
+    requireAuthUserId(session);
     return Idea.db.find(session);
   }
 
   /// Returns a saved idea, creating a seed idea on an empty database.
   Future<Idea> random(Session session) async {
+    requireAuthUserId(session);
     final ideas = await Idea.db.find(session);
     if (ideas.isNotEmpty) {
       return ideas[Random.secure().nextInt(ideas.length)];

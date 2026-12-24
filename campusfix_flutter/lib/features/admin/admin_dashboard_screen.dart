@@ -51,7 +51,10 @@ class AdminDashboardScreen extends StatelessWidget {
                     'Monitor campus requests, assignments and resolution activity.',
                 actionLabel: 'All Complaints',
                 actionIcon: Icons.list_alt_rounded,
-                onAction: onOpenQueue,
+                onAction: () {
+                  controller.clearFilters();
+                  onOpenQueue();
+                },
               ),
               const SizedBox(height: AppSpacing.lg),
 
@@ -223,7 +226,10 @@ class AdminDashboardScreen extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                     TextButton.icon(
-                      onPressed: onOpenQueue,
+                      onPressed: () {
+                        controller.clearFilters();
+                        onOpenQueue();
+                      },
                       icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                       label: const Text('Manage all'),
                     ),

@@ -182,7 +182,10 @@ class StudentDashboardScreen extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   TextButton.icon(
-                    onPressed: onViewHistoryTap,
+                    onPressed: () {
+                      controller.clearFilters();
+                      onViewHistoryTap();
+                    },
                     icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                     label: const Text('View all'),
                   ),
