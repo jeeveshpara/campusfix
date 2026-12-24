@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:hello_serverpod_server/src/auth/campus_fix_auth.dart';
+import 'package:hello_serverpod_server/src/auth/campus_fix_email_sender.dart';
 import 'package:hello_serverpod_server/src/campus_issues/campus_issue_constants.dart';
 import 'package:hello_serverpod_server/src/campus_issues/campus_issue_validator.dart';
 import 'package:hello_serverpod_server/src/generated/protocol.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -139,5 +144,187 @@ void main() {
         ),
       );
     });
+  });
+
+  group('CampusFix custom email delivery', () {
+    test(
+      'resolveCustomEmailConfigFromLookup requires valid sender address',
+      () {
+        expect(
+          resolveCustomEmailConfigFromLookup(
+            (key) => key == 'resendApiKey' ? 're_test_123' : null,
+            environment: const {},
+          ),
+          isNull,
+        );
+
+        final config = resolveCustomEmailConfigFromLookup(
+          (key) => switch (key) {
+            'resendApiKey' => 're_test_123',
+            'emailFrom' => 'CampusFix <noreply@campus.test>',
+            _ => null,
+          },
+          environment: const {},
+        );
+        expect(config, isNotNull);
+        expect(config!.provider, 'resend');
+        expect(config.fromAddress, 'CampusFix <noreply@campus.test>');
+      },
+    );
+
+    test(
+      'sends Resend and SendGrid payloads and handles failures safely',
+      () async {
+        late Uri lastUri;
+        late Map<String, String> lastHeaders;
+        late Map<String, dynamic> lastBody;
+
+        final resendClient = MockClient((request) async {
+          lastUri = request.url;
+          lastHeaders = request.headers;
+          lastBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"id":"email_1"}', 200);
+        });
+
+        final resendSender = CustomHttpEmailSender(
+          config: const CustomEmailProviderConfig(
+            provider: 'resend',
+            apiKey: 're_secret',
+            fromAddress: 'CampusFix <noreply@campus.test>',
+          ),
+          httpClient: resendClient,
+        );
+        final logs = <String>[];
+        final ok = await resendSender.sendEmail(
+          purpose: CampusFixEmailPurpose.registration,
+          email: 'student@campus.test',
+          code: 'A1B2C3D4',
+          log: (msg, {isError = false, error, stackTrace}) => logs.add(msg),
+        );
+
+        expect(ok, isTrue);
+        expect(lastUri.toString(), 'https://api.resend.com/emails');
+        expect(lastHeaders['Authorization'], 'Bearer re_secret');
+        expect(lastBody['to'], ['student@campus.test']);
+        expect(lastBody['text'], contains('A1B2C3D4'));
+        expect(logs.single, contains('resend'));
+        expect(logs.single, isNot(contains('A1B2C3D4')));
+
+        final failingClient = MockClient((request) async {
+          return http.Response('unauthorized', 401);
+        });
+        final sendgridSender = CustomHttpEmailSender(
+          config: const CustomEmailProviderConfig(
+            provider: 'sendgrid',
+            apiKey: 'sg_secret',
+            fromAddress: 'CampusFix <noreply@campus.test>',
+          ),
+          httpClient: failingClient,
+        );
+        final errorLogs = <String>[];
+        final failed = await sendgridSender.sendEmail(
+          purpose: CampusFixEmailPurpose.passwordReset,
+          email: 'student@campus.test',
+          code: 'RESET99',
+          log: (msg, {isError = false, error, stackTrace}) =>
+              errorLogs.add(msg),
+        );
+
+        expect(failed, isFalse);
+        expect(errorLogs.single, contains('HTTP 401'));
+        expect(errorLogs.single, isNot(contains('RESET99')));
+      },
+    );
+  });
+
+  group('CampusFix custom email delivery', () {
+    test(
+      'resolveCustomEmailConfigFromLookup requires valid sender address',
+      () {
+        expect(
+          resolveCustomEmailConfigFromLookup(
+            (key) => key == 'resendApiKey' ? 're_test_123' : null,
+            environment: const {},
+          ),
+          isNull,
+        );
+
+        final config = resolveCustomEmailConfigFromLookup(
+          (key) => switch (key) {
+            'resendApiKey' => 're_test_123',
+            'emailFrom' => 'CampusFix <noreply@campus.test>',
+            _ => null,
+          },
+          environment: const {},
+        );
+        expect(config, isNotNull);
+        expect(config!.provider, 'resend');
+        expect(config.fromAddress, 'CampusFix <noreply@campus.test>');
+      },
+    );
+
+    test(
+      'sends Resend and SendGrid payloads and handles failures safely',
+      () async {
+        late Uri lastUri;
+        late Map<String, String> lastHeaders;
+        late Map<String, dynamic> lastBody;
+
+        final resendClient = MockClient((request) async {
+          lastUri = request.url;
+          lastHeaders = request.headers;
+          lastBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"id":"email_1"}', 200);
+        });
+
+        final resendSender = CustomHttpEmailSender(
+          config: const CustomEmailProviderConfig(
+            provider: 'resend',
+            apiKey: 're_secret',
+            fromAddress: 'CampusFix <noreply@campus.test>',
+          ),
+          httpClient: resendClient,
+        );
+        final logs = <String>[];
+        final ok = await resendSender.sendEmail(
+          purpose: CampusFixEmailPurpose.registration,
+          email: 'student@campus.test',
+          code: 'A1B2C3D4',
+          log: (msg, {isError = false, error, stackTrace}) => logs.add(msg),
+        );
+
+        expect(ok, isTrue);
+        expect(lastUri.toString(), 'https://api.resend.com/emails');
+        expect(lastHeaders['Authorization'], 'Bearer re_secret');
+        expect(lastBody['to'], ['student@campus.test']);
+        expect(lastBody['text'], contains('A1B2C3D4'));
+        expect(logs.single, contains('resend'));
+        expect(logs.single, isNot(contains('A1B2C3D4')));
+
+        final failingClient = MockClient((request) async {
+          return http.Response('unauthorized', 401);
+        });
+        final sendgridSender = CustomHttpEmailSender(
+          config: const CustomEmailProviderConfig(
+            provider: 'sendgrid',
+            apiKey: 'sg_secret',
+            fromAddress: 'CampusFix <noreply@campus.test>',
+          ),
+          httpClient: failingClient,
+        );
+        final errorLogs = <String>[];
+        final failed = await sendgridSender.sendEmail(
+          purpose: CampusFixEmailPurpose.passwordReset,
+          email: 'student@campus.test',
+          code: 'RESET99',
+          log: (msg, {isError = false, error, stackTrace}) =>
+              errorLogs.add(msg),
+        );
+
+        expect(failed, isFalse);
+        expect(errorLogs.single, contains('HTTP 401'));
+        expect(errorLogs.single, isNot(contains('RESET99')));
+      },
+    );
   });
 }

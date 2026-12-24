@@ -5,18 +5,26 @@ import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../data/auth_gateway.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
-/// Role-based landing page introducing CampusFix portals and Auth UI screens.
+/// Role-based landing page introducing CampusFix portals and live
+/// `serverpod_auth_idp` sign-in / registration flows.
 class RoleLandingScreen extends StatelessWidget {
   const RoleLandingScreen({
     super.key,
+    required this.authGateway,
+    required this.isAuthenticated,
+    required this.onAuthenticated,
     required this.onEnterWorkspace,
     required this.onToggleTheme,
     required this.isDark,
   });
 
+  final CampusAuthGateway authGateway;
+  final bool isAuthenticated;
+  final Future<void> Function(AppRole requestedRole) onAuthenticated;
   final ValueChanged<AppRole> onEnterWorkspace;
   final VoidCallback onToggleTheme;
   final bool isDark;
@@ -26,9 +34,10 @@ class RoleLandingScreen extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => LoginScreen(
           initialRole: initialRole,
-          onContinuePreview: (role) {
+          authGateway: authGateway,
+          onAuthenticated: (role) async {
             Navigator.of(context).pop();
-            onEnterWorkspace(role);
+            await onAuthenticated(role);
           },
         ),
       ),
@@ -39,13 +48,22 @@ class RoleLandingScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RegisterScreen(
-          onContinuePreview: () {
+          authGateway: authGateway,
+          onAuthenticated: () async {
             Navigator.of(context).pop();
-            onEnterWorkspace(AppRole.student);
+            await onAuthenticated(AppRole.student);
           },
         ),
       ),
     );
+  }
+
+  void _openPortal(BuildContext context, AppRole role) {
+    if (isAuthenticated) {
+      onEnterWorkspace(role);
+      return;
+    }
+    _openLogin(context, role);
   }
 
   @override
@@ -182,8 +200,9 @@ class RoleLandingScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Jump straight into the live workspace or preview the '
-                        'Milestone 3 authentication screens.',
+                        isAuthenticated
+                            ? 'Your CampusFix session is active. Select a workspace to continue.'
+                            : 'Sign in with your campus account or register to submit and track complaints.',
                         style: theme.textTheme.bodyMedium,
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -192,9 +211,9 @@ class RoleLandingScreen extends StatelessWidget {
                         accentColor: scheme.primary,
                         title: 'Student Portal',
                         subtitle:
-                            'Submit campus complaints, search history, and track status live.',
-                        badgeLabel: 'Live Data',
-                        onTap: () => onEnterWorkspace(AppRole.student),
+                            'Submit campus complaints, search history, and track live resolution updates.',
+                        badgeLabel: isAuthenticated ? 'Active' : 'Student Role',
+                        onTap: () => _openPortal(context, AppRole.student),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _PortalCard(
@@ -202,18 +221,9 @@ class RoleLandingScreen extends StatelessWidget {
                         accentColor: scheme.secondary,
                         title: 'Admin Portal',
                         subtitle:
-                            'Monitor all complaints, analytics, data tables, and M3 resolution workflows.',
-                        badgeLabel: 'UI Preview',
-                        onTap: () => onEnterWorkspace(AppRole.admin),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      const DependencyNoticeBanner(
-                        title: 'Authentication arrives in Milestone 3',
-                        message:
-                            'Login, registration, and role-based access via '
-                            'serverpod_auth_idp (email/password) are previewed here '
-                            'as UI only.',
-                        icon: Icons.verified_user_outlined,
+                            'Monitor all complaints, analytics, assignments, and verified resolution workflows.',
+                        badgeLabel: 'Admin Role',
+                        onTap: () => _openPortal(context, AppRole.admin),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Row(

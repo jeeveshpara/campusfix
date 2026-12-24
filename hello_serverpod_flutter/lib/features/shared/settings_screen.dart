@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
-import '../../core/widgets/brand_widgets.dart';
 
 /// Shared application Settings screen with working light/dark/system theming.
 class SettingsScreen extends StatefulWidget {
@@ -93,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // Notifications card (M3 UI preview)
+            // Notifications preferences (device-local toggles)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -113,11 +112,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    const DependencyNoticeBanner(
-                      message:
-                          'Notification preferences are preview-only until '
-                          'user accounts and backend persistence arrive in M3.',
+                    const SizedBox(height: 4),
+                    Text(
+                      'Device notification preferences. Verification and password-reset emails are always enabled via Serverpod Auth.',
+                      style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     SwitchListTile(

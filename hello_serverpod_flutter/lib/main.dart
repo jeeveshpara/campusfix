@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'client.dart';
 import 'core/constants/issue_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'data/auth_gateway.dart';
 import 'data/campus_issue_gateway.dart';
 import 'features/auth/role_landing_screen.dart';
 import 'features/shell/campus_fix_shell.dart';
@@ -21,10 +22,12 @@ class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     this.gateway,
+    this.authGateway,
     this.skipLanding = false,
   });
 
   final CampusIssueGateway? gateway;
+  final CampusAuthGateway? authGateway;
   final bool skipLanding;
 
   @override
@@ -33,6 +36,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final CampusIssueController _controller;
+  late final CampusAuthGateway _authGateway;
   late bool _showLanding;
   ThemeMode _themeMode = ThemeMode.system;
 
@@ -40,7 +44,23 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _controller = CampusIssueController(gateway: widget.gateway);
-    _showLanding = !widget.skipLanding;
+    _authGateway = widget.authGateway ?? ServerpodAuthGateway();
+    _showLanding = !widget.skipLanding && !_authGateway.isAuthenticated;
+    if (!_showLanding && _authGateway.isAuthenticated) {
+      _syncRoleAfterSessionRestore();
+    }
+  }
+
+  Future<void> _syncRoleAfterSessionRestore() async {
+    await _controller.loadIssues();
+    if (!mounted) return;
+    if (_controller.isVerifiedAdmin) {
+      _controller.setRole(AppRole.admin);
+    } else if (_controller.isUnauthorized) {
+      await _authGateway.logout();
+      if (!mounted) return;
+      setState(() => _showLanding = true);
+    }
   }
 
   @override
@@ -49,9 +69,38 @@ class _MyAppState extends State<MyApp> {
     super.dispose();
   }
 
-  void _enterWorkspace(AppRole role) {
-    _controller.setRole(role);
+  Future<void> _handleAuthenticated(AppRole requestedRole) async {
     setState(() => _showLanding = false);
+    await _controller.loadIssues();
+    if (!mounted) return;
+    final targetRole =
+        (requestedRole == AppRole.admin || _controller.isVerifiedAdmin) &&
+            _controller.isVerifiedAdmin
+        ? AppRole.admin
+        : AppRole.student;
+    _controller.setRole(targetRole);
+  }
+
+  void _enterWorkspace(AppRole role) {
+    final targetRole = role == AppRole.admin && _controller.isVerifiedAdmin
+        ? AppRole.admin
+        : role == AppRole.admin && !_authGateway.isAuthenticated
+        ? AppRole.admin
+        : AppRole.student;
+    _controller.setRole(targetRole);
+    setState(() => _showLanding = false);
+  }
+
+  Future<void> _handleUpdateName(String fullName) async {
+    final updated = await _authGateway.updateFullName(fullName);
+    _controller.updateCurrentProfile(updated);
+  }
+
+  Future<void> _handleLogout({bool allDevices = false}) async {
+    await _authGateway.logout(allDevices: allDevices);
+    _controller.clearSession();
+    if (!mounted) return;
+    setState(() => _showLanding = true);
   }
 
   void _backToLanding() {
@@ -82,6 +131,9 @@ class _MyAppState extends State<MyApp> {
       themeMode: _themeMode,
       home: _showLanding
           ? RoleLandingScreen(
+              authGateway: _authGateway,
+              isAuthenticated: _authGateway.isAuthenticated,
+              onAuthenticated: _handleAuthenticated,
               onEnterWorkspace: _enterWorkspace,
               onToggleTheme: _toggleThemeQuick,
               isDark: isDark,
@@ -91,6 +143,10 @@ class _MyAppState extends State<MyApp> {
               themeMode: _themeMode,
               onThemeModeChanged: _setThemeMode,
               onBackToLanding: _backToLanding,
+              onUpdateProfileName: _authGateway.isAuthenticated
+                  ? _handleUpdateName
+                  : null,
+              onLogout: _handleLogout,
             ),
     );
   }

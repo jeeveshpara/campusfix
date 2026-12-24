@@ -772,6 +772,37 @@ class CampusIssueController extends ChangeNotifier {
     }
   }
 
+  /// Updates the cached authenticated profile after a profile edit.
+  void updateCurrentProfile(CampusUserProfile profile) {
+    _currentProfile = profile;
+    notifyListeners();
+  }
+
+  /// Clears user, complaint, and admin caches upon sign-out.
+  void clearSession() {
+    _issues = const [];
+    _currentProfile = null;
+    _isLoading = false;
+    _isSubmitting = false;
+    _hasLoaded = false;
+    _isUnauthorized = false;
+    _errorMessage = null;
+    _adminPage = null;
+    _adminStats = null;
+    _recentAdminIssues = const [];
+    _admins = const [];
+    _isLoadingAdmin = false;
+    _isMutatingAdmin = false;
+    _adminOnlyUnassigned = false;
+    _adminAssignedFilter = null;
+    _adminOffset = 0;
+    _adminErrorMessage = null;
+    _resolutionPage = null;
+    _resolutionError = null;
+    _role = AppRole.student;
+    notifyListeners();
+  }
+
   String friendlyErrorMessage(
     Object error, {
     String fallback = 'Something went wrong. Please try again.',

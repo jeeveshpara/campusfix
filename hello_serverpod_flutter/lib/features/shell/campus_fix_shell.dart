@@ -44,6 +44,8 @@ class CampusFixShell extends StatefulWidget {
     required this.themeMode,
     required this.onThemeModeChanged,
     required this.onBackToLanding,
+    this.onUpdateProfileName,
+    this.onLogout,
     this.serverAddressLabel = 'Configured via assets/config.json / SERVER_URL',
   });
 
@@ -51,6 +53,8 @@ class CampusFixShell extends StatefulWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
   final VoidCallback onBackToLanding;
+  final Future<void> Function(String fullName)? onUpdateProfileName;
+  final Future<void> Function({bool allDevices})? onLogout;
   final String serverAddressLabel;
 
   @override
@@ -307,6 +311,8 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ProfileScreen(
                           controller: widget.controller,
                           onBackToLanding: widget.onBackToLanding,
+                          onUpdateName: widget.onUpdateProfileName,
+                          onLogout: widget.onLogout,
                         ),
                         SettingsScreen(
                           themeMode: widget.themeMode,
@@ -315,39 +321,93 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ),
                       ],
                     ))
-            : IndexedStack(
-                index: _studentIndex,
-                children: [
-                  StudentDashboardScreen(
-                    controller: widget.controller,
-                    onSubmitTap: () => _selectIndex(1),
-                    onViewHistoryTap: () => _selectIndex(2),
-                    onIssueTap: _openIssueDetail,
-                  ),
-                  SubmitIssueScreen(
-                    controller: widget.controller,
-                    onSubmitted: _openIssueDetail,
-                  ),
-                  StudentHistoryScreen(
-                    controller: widget.controller,
-                    onIssueTap: _openIssueDetail,
-                    onSubmitTap: () => _selectIndex(1),
-                  ),
-                  ComplaintTrackingScreen(
-                    controller: widget.controller,
-                    onIssueTap: _openIssueDetail,
-                  ),
-                  ProfileScreen(
-                    controller: widget.controller,
-                    onBackToLanding: widget.onBackToLanding,
-                  ),
-                  SettingsScreen(
-                    themeMode: widget.themeMode,
-                    onThemeModeChanged: widget.onThemeModeChanged,
-                    serverAddressLabel: widget.serverAddressLabel,
-                  ),
-                ],
-              );
+            : (widget.controller.isUnauthorized
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xl),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 48,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  Text(
+                                    'Sign In Required',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    widget.controller.errorMessage ??
+                                        'Your session has expired or you are not signed in. Sign in to view and submit campus complaints.',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                  FilledButton.icon(
+                                    onPressed: widget.onBackToLanding,
+                                    icon: const Icon(
+                                      Icons.login_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Sign In'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : IndexedStack(
+                      index: _studentIndex,
+                      children: [
+                        StudentDashboardScreen(
+                          controller: widget.controller,
+                          onSubmitTap: () => _selectIndex(1),
+                          onViewHistoryTap: () => _selectIndex(2),
+                          onIssueTap: _openIssueDetail,
+                        ),
+                        SubmitIssueScreen(
+                          controller: widget.controller,
+                          onSubmitted: _openIssueDetail,
+                        ),
+                        StudentHistoryScreen(
+                          controller: widget.controller,
+                          onIssueTap: _openIssueDetail,
+                          onSubmitTap: () => _selectIndex(1),
+                        ),
+                        ComplaintTrackingScreen(
+                          controller: widget.controller,
+                          onIssueTap: _openIssueDetail,
+                        ),
+                        ProfileScreen(
+                          controller: widget.controller,
+                          onBackToLanding: widget.onBackToLanding,
+                          onUpdateName: widget.onUpdateProfileName,
+                          onLogout: widget.onLogout,
+                        ),
+                        SettingsScreen(
+                          themeMode: widget.themeMode,
+                          onThemeModeChanged: widget.onThemeModeChanged,
+                          serverAddressLabel: widget.serverAddressLabel,
+                        ),
+                      ],
+                    ));
 
         return LayoutBuilder(
           builder: (context, constraints) {

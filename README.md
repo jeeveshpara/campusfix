@@ -75,10 +75,9 @@ flutter build web --release --no-pub --base-href / --dart-define=SERVER_URL=http
 
 ---
 
-## Pre-Production Readiness Notes
+## Pre-Deployment Checklist
 
-Deployment to live users currently requires completing the remaining blockers tracked in [DEPLOYMENT.md](DEPLOYMENT.md):
-1. Wire Milestone 6 (`LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`) to `endpoints.emailIdp` and replace `_InMemoryAuthSuccessStorage` in `hello_serverpod_flutter/lib/client.dart` with persistent Web/Android session storage.
-2. Configure a real transactional email provider in `hello_serverpod_server/lib/src/auth/campus_fix_auth.dart` for `staging`/`production`.
-3. Update `hello_serverpod_server/scloud.yaml` with your own Serverpod Cloud project ID after approval (do not use `"harshabcd9"`).
-4. Provision a local Android upload keystore + `hello_serverpod_flutter/android/key.properties` for Play Store builds.
+Before deploying to Serverpod Cloud or Play Store, configure these environment items (see [DEPLOYMENT.md](DEPLOYMENT.md)):
+1. Create and link your own Serverpod Cloud project ID in `hello_serverpod_server/scloud.yaml` (do not use `"harshabcd9"`).
+2. Set `jwtRefreshTokenHashPepper`, `jwtHmacSha512PrivateKey`, `emailSecretHashPepper`, and optional `adminEmails` in Serverpod Cloud via `scloud password set`. (Email delivery on Serverpod Cloud uses `ServerpodCloudEmailIdpConfig` automatically; self-hosted deployments can set `emailFrom` + `emailApiKey` / `resendApiKey`.)
+3. Provision a local Android upload keystore + `hello_serverpod_flutter/android/key.properties` for Play Store builds.

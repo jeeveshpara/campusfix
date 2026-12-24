@@ -3,6 +3,7 @@ import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 
 import '../generated/protocol.dart';
+import 'campus_fix_email_sender.dart';
 
 /// Serverpod scopes representing CampusFix RBAC roles.
 abstract final class CampusFixScopes {
@@ -101,77 +102,76 @@ Future<void> assignInitialRoleScopes(
 }
 
 /// Configures Serverpod 4.2 authentication services for CampusFix using
-/// `JwtConfigFromPasswords` and `EmailIdpConfigFromPasswords`.
+/// `JwtConfigFromPasswords` and either a custom HTTPS email provider (when
+/// `emailApiKey`/`resendApiKey`/`sendgridApiKey`/`brevoApiKey` + `emailFrom`
+/// are set) or Serverpod Cloud's built-in `ServerpodCloudEmailIdpConfig`
+/// (`scloudAuthEmailKey` in staging/production, `session.alert` in dev/test).
 void configureCampusFixAuth(Serverpod pod) {
   final adminAllowlist = parseAdminEmailAllowlist(
     pod.getPassword('adminEmails'),
   );
+  final customEmailConfig = resolveCustomEmailConfig(pod);
+
+  Future<void> onAfterAccountCreated(
+    Session session, {
+    required String email,
+    required UuidValue authUserId,
+    required UuidValue emailAccountId,
+    required Transaction? transaction,
+  }) async {
+    await assignInitialRoleScopes(
+      session,
+      email: email,
+      authUserId: authUserId,
+      adminEmailAllowlist: adminAllowlist,
+      transaction: transaction,
+    );
+  }
+
+  final EmailIdpConfig emailIdpConfig;
+  if (customEmailConfig != null) {
+    final sender = CustomHttpEmailSender(config: customEmailConfig);
+    emailIdpConfig = EmailIdpConfigFromPasswords(
+      sendRegistrationVerificationCode:
+          (
+            session, {
+            required email,
+            required accountRequestId,
+            required verificationCode,
+            required transaction,
+          }) => sender.sendVerificationCode(
+            session,
+            purpose: CampusFixEmailPurpose.registration,
+            email: email,
+            code: verificationCode,
+          ),
+      sendPasswordResetVerificationCode:
+          (
+            session, {
+            required email,
+            required passwordResetRequestId,
+            required verificationCode,
+            required transaction,
+          }) => sender.sendVerificationCode(
+            session,
+            purpose: CampusFixEmailPurpose.passwordReset,
+            email: email,
+            code: verificationCode,
+          ),
+      onAfterAccountCreated: onAfterAccountCreated,
+    );
+  } else {
+    emailIdpConfig = ServerpodCloudEmailIdpConfig(
+      appDisplayName: 'CampusFix',
+      runMode: pod.runMode,
+      onAfterAccountCreated: onAfterAccountCreated,
+    );
+  }
 
   pod.initializeAuthServices(
     tokenManagerBuilders: [
       JwtConfigFromPasswords(),
     ],
-    identityProviderBuilders: [
-      EmailIdpConfigFromPasswords(
-        sendRegistrationVerificationCode:
-            (
-              session, {
-              required email,
-              required accountRequestId,
-              required verificationCode,
-              required transaction,
-            }) {
-              final runMode = session.serverpod.runMode;
-              if (runMode == 'development' || runMode == 'test') {
-                session.log(
-                  'CampusFix registration verification code for $email: $verificationCode',
-                  level: LogLevel.info,
-                );
-              } else {
-                session.log(
-                  'Registration email provider not configured for runMode=$runMode (recipient redacted).',
-                  level: LogLevel.warning,
-                );
-              }
-            },
-        sendPasswordResetVerificationCode:
-            (
-              session, {
-              required email,
-              required passwordResetRequestId,
-              required verificationCode,
-              required transaction,
-            }) {
-              final runMode = session.serverpod.runMode;
-              if (runMode == 'development' || runMode == 'test') {
-                session.log(
-                  'CampusFix password reset verification code for $email: $verificationCode',
-                  level: LogLevel.info,
-                );
-              } else {
-                session.log(
-                  'Password reset email provider not configured for runMode=$runMode (recipient redacted).',
-                  level: LogLevel.warning,
-                );
-              }
-            },
-        onAfterAccountCreated:
-            (
-              session, {
-              required email,
-              required authUserId,
-              required emailAccountId,
-              required transaction,
-            }) async {
-              await assignInitialRoleScopes(
-                session,
-                email: email,
-                authUserId: authUserId,
-                adminEmailAllowlist: adminAllowlist,
-                transaction: transaction,
-              );
-            },
-      ),
-    ],
+    identityProviderBuilders: [emailIdpConfig],
   );
 }

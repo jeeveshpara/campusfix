@@ -4,20 +4,24 @@ import 'package:flutter/material.dart';
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../data/auth_gateway.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import 'role_landing_screen.dart';
 
-/// Login UI screen aligned with the planned M3 `serverpod_auth_idp` flow.
+/// Email/password sign-in screen wired to Serverpod `emailIdp.login` and
+/// persistent JWT session management.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
+    required this.authGateway,
+    required this.onAuthenticated,
     this.initialRole = AppRole.student,
-    required this.onContinuePreview,
   });
 
   final AppRole initialRole;
-  final ValueChanged<AppRole> onContinuePreview;
+  final CampusAuthGateway authGateway;
+  final Future<void> Function(AppRole requestedRole) onAuthenticated;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -31,6 +35,8 @@ class _LoginScreenState extends State<LoginScreen> {
   late AppRole _selectedRole;
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _isSubmitting = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -45,20 +51,37 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handlePreviewSignIn() {
-    if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Preview mode: serverpod_auth_idp email/password auth will be connected in Milestone 3.',
-        ),
-      ),
-    );
+  Future<void> _handleSignIn() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.authGateway.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        rememberMe: _rememberMe,
+      );
+      if (!mounted) return;
+      await widget.onAuthenticated(_selectedRole);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = widget.authGateway.friendlyAuthError(error);
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return buildAuthScaffold(
       context: context,
@@ -84,12 +107,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: theme.textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppSpacing.md),
-                const DependencyNoticeBanner(
-                  message:
-                      'UI Preview Only — Authentication is not active yet. '
-                      'serverpod_auth_idp will be wired in Milestone 3.',
-                ),
                 const SizedBox(height: AppSpacing.lg),
                 SegmentedButton<AppRole>(
                   showSelectedIcon: false,
@@ -106,14 +123,54 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                   selected: {_selectedRole},
-                  onSelectionChanged: (s) =>
-                      setState(() => _selectedRole = s.first),
+                  onSelectionChanged: _isSubmitting
+                      ? null
+                      : (s) => setState(() => _selectedRole = s.first),
                 ),
+                if (_selectedRole == AppRole.admin) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Administrator views unlock only for accounts verified with '
+                    'server-side ADMIN privileges.',
+                    style: theme.textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          color: scheme.onErrorContainer,
+                          size: 20,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            _errorMessage!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _emailController,
+                  enabled: !_isSubmitting,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
                   decoration: const InputDecoration(
                     labelText: 'Campus email',
                     hintText: 'name@university.edu',
@@ -131,7 +188,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
                   controller: _passwordController,
+                  enabled: !_isSubmitting,
                   obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onFieldSubmitted: (_) => _handleSignIn(),
                   decoration: InputDecoration(
                     labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -163,33 +224,39 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Checkbox(
                       value: _rememberMe,
-                      onChanged: (v) =>
-                          setState(() => _rememberMe = v ?? false),
+                      onChanged: _isSubmitting
+                          ? null
+                          : (v) => setState(() => _rememberMe = v ?? true),
                     ),
                     const Expanded(child: Text('Remember me')),
                     TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ForgotPasswordScreen(),
-                        ),
-                      ),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ForgotPasswordScreen(
+                                  authGateway: widget.authGateway,
+                                ),
+                              ),
+                            ),
                       child: const Text('Forgot password?'),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.md),
                 FilledButton.icon(
-                  onPressed: _handlePreviewSignIn,
-                  icon: const Icon(Icons.lock_clock_outlined, size: 18),
-                  label: const Text('Sign In (Enabled in M3)'),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                OutlinedButton.icon(
-                  onPressed: () => widget.onContinuePreview(_selectedRole),
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                  label: Text(
-                    'Continue to ${_selectedRole == AppRole.admin ? 'Admin' : 'Student'} Workspace',
-                  ),
+                  onPressed: _isSubmitting ? null : _handleSignIn,
+                  icon: _isSubmitting
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.login_rounded, size: 18),
+                  label: Text(_isSubmitting ? 'Signing in...' : 'Sign In'),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
@@ -200,14 +267,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: theme.textTheme.bodyMedium,
                     ),
                     TextButton(
-                      onPressed: () => Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(
-                          builder: (_) => RegisterScreen(
-                            onContinuePreview: () =>
-                                widget.onContinuePreview(AppRole.student),
-                          ),
-                        ),
-                      ),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.of(context).pushReplacement(
+                              MaterialPageRoute<void>(
+                                builder: (_) => RegisterScreen(
+                                  authGateway: widget.authGateway,
+                                  onAuthenticated: () =>
+                                      widget.onAuthenticated(AppRole.student),
+                                ),
+                              ),
+                            ),
                       child: const Text('Create account'),
                     ),
                   ],

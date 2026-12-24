@@ -27,6 +27,7 @@ Serverpod reads secrets from `hello_serverpod_server/config/passwords.yaml` loca
 | `jwtHmacSha512PrivateKey` | >= 64 random bytes (hex or base64 string) | HMAC-SHA512 signing key for access JWTs |
 | `emailSecretHashPepper` | >= 32 random bytes (hex or base64 string) | Pepper for `EmailIdp` verification & reset codes |
 | `adminEmails` | Optional comma/semicolon/whitespace-separated email list | Server-side bootstrap allowlist checked in `assignInitialRoleScopes` |
+| `emailProvider` / `emailFrom` / `emailApiKey` | Optional (`resend`, `sendgrid`, or `brevo`; or `resendApiKey` / `sendgridApiKey` / `brevoApiKey`) | Optional custom HTTPS email delivery for self-hosted deployments; omitted on Serverpod Cloud so built-in `ServerpodCloudEmailIdpConfig` (`scloudAuthEmailKey`) handles signup/reset emails automatically |
 
 ### Generating cryptographically strong secrets locally
 

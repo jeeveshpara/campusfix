@@ -2,12 +2,12 @@
 
 This guide covers the production architecture, hosting options, pre-deployment blockers, release preparation for Serverpod 4.2, Flutter Web, Android, and PostgreSQL, and step-by-step rollout verification.
 
-> **Important Pre-Production Status (Do Not Deploy Unready Builds to Real Users)**
-> Before opening CampusFix to production users, resolve these verified blockers:
-> 1. **Milestone 6 (Auth UI + Persistent Sessions) is not yet wired:** `LoginScreen`, `RegisterScreen`, and `ForgotPasswordScreen` in `hello_serverpod_flutter/lib/features/auth/` currently run in UI preview mode, and `hello_serverpod_flutter/lib/client.dart` uses `_InMemoryAuthSuccessStorage`. Refreshing the browser or restarting the app drops authentication state until persistent storage and `endpoints.emailIdp` wiring are completed.
-> 2. **Production email delivery is unconfigured:** `hello_serverpod_server/lib/src/auth/campus_fix_auth.dart` logs verification and password-reset codes only in `development` and `test` modes and logs a warning in `staging`/`production`. Integrate a transactional email provider (SMTP or HTTPS API) before enabling live registration or password recovery.
-> 3. **`scloud.yaml` ownership mismatch:** `hello_serverpod_server/scloud.yaml` currently lists `projectId: "harshabcd9"`, which does not belong to the authenticated `scloud` account (`jeeveshpara@gmail.com`). Create and link your own globally unique project ID before running `scloud deploy`.
-> 4. **Android upload keystore missing:** Production APK/AAB builds require a locally generated upload keystore and `hello_serverpod_flutter/android/key.properties` (never committed).
+> **Pre-Deployment Checklist (Infrastructure & Release Steps Remaining)**
+> Application code is production-ready for Serverpod Cloud (`LoginScreen`, `RegisterScreen`, and `ForgotPasswordScreen` are wired to `endpoints.emailIdp`, `CampusFixAuthStorage` persists sessions via `FlutterSecureStorage` across WebCrypto/Android Keystore, and `campus_fix_auth.dart` uses `ServerpodCloudEmailIdpConfig` on Serverpod Cloud plus optional Resend/SendGrid/Brevo HTTPS email delivery for self-hosted deployments).
+> Before running live rollout commands, finish these environment items:
+> 1. **`scloud.yaml` ownership mismatch:** `hello_serverpod_server/scloud.yaml` currently lists `projectId: "harshabcd9"`, which does not belong to the authenticated `scloud` account (`jeeveshpara@gmail.com`). Create and link your own globally unique project ID before running `scloud deploy`.
+> 2. **Android upload keystore missing:** Play Console / production APK/AAB builds require a locally generated upload keystore and `hello_serverpod_flutter/android/key.properties` (never committed).
+> 3. **Optional custom email provider (only for non-Serverpod Cloud hosts):** On Serverpod Cloud, `ServerpodCloudEmailIdpConfig` uses platform-managed `scloudAuthEmailKey` automatically; self-hosted Docker deployments should configure `emailProvider`, `emailFrom`, and `emailApiKey` (or `resendApiKey` / `sendgridApiKey` / `brevoApiKey`).
 
 ---
 
@@ -52,7 +52,7 @@ Before deploying, prepare:
 1. **Serverpod Cloud account** (`scloud auth login` — currently `jeeveshpara@gmail.com`).
 2. **Billing method** (not required for Starter 1-month trial; required for paid Growth plan with automated backups & custom domain).
 3. **Custom domain + DNS access** (optional on Starter; required on Growth for `api.<domain>`, `app.<domain>`, `insights.<domain>`).
-4. **Transactional Email Provider API key / SMTP credentials** (for M6 verification & password-reset emails).
+4. **Custom transactional email credentials (optional):** Only needed if self-hosting outside Serverpod Cloud (`ServerpodCloudEmailIdpConfig` handles verification & reset emails automatically on Serverpod Cloud).
 5. **Android Upload Keystore** (`campusfix-upload-keystore.jks` + `hello_serverpod_flutter/android/key.properties`) and **Google Play Console** account (if distributing via Play Store).
 
 ---
