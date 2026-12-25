@@ -328,6 +328,32 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['userProfile'] as _id86qcdr.UserProfileEndpoint)
                       .listAdmins(session),
         ),
+        'listUsers': _is.MethodConnector(
+          name: 'listUsers',
+          params: {
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['userProfile'] as _id86qcdr.UserProfileEndpoint)
+                      .listUsers(
+                        session,
+                        role: params['role'],
+                        query: params['query'],
+                      ),
+        ),
         'setUserRole': _is.MethodConnector(
           name: 'setUserRole',
           params: {

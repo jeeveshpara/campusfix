@@ -37,6 +37,18 @@ void main() {
         resolveRoleFromScopes({Scope.admin}),
         CampusFixRoles.admin,
       );
+      expect(
+        resolveRoleFromScopes({
+          CampusFixScopes.student,
+          CampusFixScopes.admin,
+          CampusFixScopes.superAdmin,
+        }),
+        CampusFixRoles.superAdmin,
+      );
+      expect(
+        resolveRoleFromScopes({CampusFixScopes.superAdmin}),
+        CampusFixRoles.superAdmin,
+      );
     });
   });
 

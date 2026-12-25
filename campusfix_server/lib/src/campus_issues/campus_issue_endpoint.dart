@@ -392,7 +392,9 @@ class CampusIssueEndpoint extends Endpoint {
         );
       }
 
-      if (resolveRoleFromScopes(targetUser.scopes) != CampusFixRoles.admin) {
+      final assignedRole = resolveRoleFromScopes(targetUser.scopes);
+      if (assignedRole != CampusFixRoles.admin &&
+          assignedRole != CampusFixRoles.superAdmin) {
         throw CampusIssueException(
           code: 'validation_error',
           message: 'Complaints can only be assigned to ADMIN accounts.',

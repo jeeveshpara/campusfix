@@ -649,6 +649,41 @@ class _UserProfileEndpoint {
     });
   }
 
+  _ida.Future<List<_iny0v6zh.CampusUserProfile>> listUsers(
+    _ist.TestSessionBuilder sessionBuilder, {
+    String? role,
+    String? query,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'userProfile',
+            method: 'listUsers',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'userProfile',
+          methodName: 'listUsers',
+          parameters: _ist.testObjectToJson({
+            'role': role,
+            'query': query,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_iny0v6zh.CampusUserProfile>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_iny0v6zh.CampusUserProfile> setUserRole(
     _ist.TestSessionBuilder sessionBuilder,
     _is.UuidValue targetAuthUserId,

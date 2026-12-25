@@ -25,6 +25,8 @@ void main() {
   const allowlistedAssignAdmin2Email = 'admin-assign-2@campusfix.test';
   const allowlistedReopenAdminEmail = 'admin-reopen@campusfix.test';
   const allowlistedDeleteAdminEmail = 'admin-delete@campusfix.test';
+  const allowlistedSuperAdminEmail = 'superadmin@campusfix.test';
+  const superAdminAllowlist = {allowlistedSuperAdminEmail};
   const adminAllowlist = {
     allowlistedRbacAdminEmail,
     allowlistedIssuesAdminEmail,
@@ -78,6 +80,7 @@ void main() {
                 email: email,
                 authUserId: authUserId,
                 adminEmailAllowlist: adminAllowlist,
+                superAdminEmailAllowlist: superAdminAllowlist,
                 transaction: transaction,
               );
             },
@@ -1342,6 +1345,309 @@ void main() {
           expect(afterDetail.issue.status, CampusIssueConstants.statusPending);
           expect(afterDetail.issue.resolutionRemarks, isNull);
           expect(afterDetail.history.length, 2);
+        },
+      );
+
+      test(
+        'when an existing student email is allowlisted later, ensureAllowlistedAdminScopes promotes them for subsequent login',
+        () async {
+          const promotedEmail = 'promoted-later@campusfix.test';
+          const password = 'PromotedPass!2026';
+
+          final requestId = await endpoints.emailIdp.startRegistration(
+            sessionBuilder,
+            email: promotedEmail,
+          );
+          final code = lastVerificationCodes[promotedEmail];
+          expect(code, isNotNull);
+
+          final regToken = await endpoints.emailIdp.verifyRegistrationCode(
+            sessionBuilder,
+            accountRequestId: requestId,
+            verificationCode: code!,
+          );
+          final initialAuth = await endpoints.emailIdp.finishRegistration(
+            sessionBuilder,
+            registrationToken: regToken,
+            password: password,
+          );
+
+          final initialSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              initialAuth.authUserId.toString(),
+              initialAuth.scopeNames.map(Scope.new).toSet(),
+            ),
+          );
+          expect(
+            await endpoints.userProfile.verifyRole(initialSession),
+            CampusFixRoles.student,
+          );
+
+          final internalSession = sessionBuilder.build();
+          final promoted = await ensureAllowlistedAdminScopes(
+            internalSession,
+            email: promotedEmail,
+            adminEmailAllowlist: {promotedEmail},
+          );
+          expect(promoted, isTrue);
+
+          final reloginAuth = await endpoints.emailIdp.login(
+            sessionBuilder,
+            email: promotedEmail,
+            password: password,
+          );
+          final reloginSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              reloginAuth.authUserId.toString(),
+              reloginAuth.scopeNames.map(Scope.new).toSet(),
+            ),
+          );
+          expect(
+            await endpoints.userProfile.verifyRole(reloginSession),
+            CampusFixRoles.admin,
+          );
+        },
+      );
+
+      test(
+        'supports SuperAdmin allowlist, user directory listing, and role governance',
+        () async {
+          final superAdmin = await registerAndAuthenticate(
+            email: allowlistedSuperAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final regularAdmin = await registerAndAuthenticate(
+            email: 'admin-peer-check@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final studentOne = await registerAndAuthenticate(
+            email: 'directory-student-1@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final studentTwo = await registerAndAuthenticate(
+            email: 'directory-student-2@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          expect(
+            await endpoints.userProfile.verifyRole(superAdmin.session),
+            CampusFixRoles.superAdmin,
+          );
+
+          // Promote regularAdmin to ADMIN via SuperAdmin.
+          final promotedRegular = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            regularAdmin.id,
+            CampusFixRoles.admin,
+          );
+          expect(promotedRegular.role, CampusFixRoles.admin);
+
+          final regularAdminSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              regularAdmin.id.toString(),
+              {CampusFixScopes.student, CampusFixScopes.admin},
+            ),
+          );
+
+          // Students cannot list users.
+          await expectLater(
+            () => endpoints.userProfile.listUsers(studentOne.session),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Admins and SuperAdmins see registered students and admins.
+          final allUsers = await endpoints.userProfile.listUsers(
+            regularAdminSession,
+          );
+          expect(
+            allUsers.map((u) => u.authUserId),
+            containsAll([
+              superAdmin.id,
+              regularAdmin.id,
+              studentOne.id,
+              studentTwo.id,
+            ]),
+          );
+
+          final filteredStudents = await endpoints.userProfile.listUsers(
+            superAdmin.session,
+            role: CampusFixRoles.student,
+            query: 'directory-student-1',
+          );
+          expect(filteredStudents.length, 1);
+          expect(filteredStudents.single.authUserId, studentOne.id);
+
+          // Regular admin can promote a student to ADMIN.
+          final promotedByAdmin = await endpoints.userProfile.setUserRole(
+            regularAdminSession,
+            studentOne.id,
+            CampusFixRoles.admin,
+          );
+          expect(promotedByAdmin.role, CampusFixRoles.admin);
+
+          // Regular admin CANNOT promote to SUPER_ADMIN or demote SuperAdmin.
+          await expectLater(
+            () => endpoints.userProfile.setUserRole(
+              regularAdminSession,
+              studentTwo.id,
+              CampusFixRoles.superAdmin,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          await expectLater(
+            () => endpoints.userProfile.setUserRole(
+              regularAdminSession,
+              superAdmin.id,
+              CampusFixRoles.student,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Self-demotion is blocked.
+          await expectLater(
+            () => endpoints.userProfile.setUserRole(
+              superAdmin.session,
+              superAdmin.id,
+              CampusFixRoles.student,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'validation_error',
+              ),
+            ),
+          );
+
+          // SuperAdmin can promote STUDENT -> SUPER_ADMIN and demote SUPER_ADMIN -> STUDENT and ADMIN <-> STUDENT.
+          final promotedToSuper = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            studentOne.id,
+            CampusFixRoles.superAdmin,
+          );
+          expect(promotedToSuper.role, CampusFixRoles.superAdmin);
+
+          final superToStudent = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            studentOne.id,
+            CampusFixRoles.student,
+          );
+          expect(superToStudent.role, CampusFixRoles.student);
+
+          final adminFromSuper = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            studentOne.id,
+            CampusFixRoles.superAdmin,
+          );
+          expect(adminFromSuper.role, CampusFixRoles.superAdmin);
+
+          final superToAdmin = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            studentOne.id,
+            CampusFixRoles.admin,
+          );
+          expect(superToAdmin.role, CampusFixRoles.admin);
+
+          // Regular ADMIN can also demote another ADMIN -> STUDENT, but never a SUPER_ADMIN.
+          final demotedByPeerAdmin = await endpoints.userProfile.setUserRole(
+            regularAdminSession,
+            studentOne.id,
+            CampusFixRoles.student,
+          );
+          expect(demotedByPeerAdmin.role, CampusFixRoles.student);
+
+          // Demote peer regularAdmin -> STUDENT via SuperAdmin too.
+          final adminDemotedToStudent = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            regularAdmin.id,
+            CampusFixRoles.student,
+          );
+          expect(adminDemotedToStudent.role, CampusFixRoles.student);
+
+          final admins = await endpoints.userProfile.listAdmins(
+            superAdmin.session,
+          );
+          expect(admins.map((a) => a.authUserId), contains(superAdmin.id));
+
+          // Complaints can be assigned to a SuperAdmin.
+          final issue = await endpoints.campusIssue.create(
+            studentTwo.session,
+            'Lab Wi-Fi drops',
+            'Packet loss in Lab 3.',
+            'Wi-Fi',
+            'Lab 3',
+          );
+          final assignedToSuper = await endpoints.campusIssue.assign(
+            superAdmin.session,
+            issue.id!,
+            superAdmin.id,
+          );
+          expect(assignedToSuper.assignedAdminId, superAdmin.id);
+
+          // ensureAllowlistedAdminScopes upgrades an existing STUDENT directly to SUPER_ADMIN.
+          final internalSession = sessionBuilder.build();
+          final upgraded = await ensureAllowlistedAdminScopes(
+            internalSession,
+            email: 'directory-student-2@campusfix.test',
+            adminEmailAllowlist: const {},
+            superAdminEmailAllowlist: {'directory-student-2@campusfix.test'},
+          );
+          expect(upgraded, isTrue);
+          final upgradedProfile = await endpoints.userProfile.listUsers(
+            superAdmin.session,
+            role: CampusFixRoles.superAdmin,
+            query: 'directory-student-2',
+          );
+          expect(upgradedProfile.single.role, CampusFixRoles.superAdmin);
+
+          // With a second SuperAdmin present, superAdmin can demote studentTwo -> STUDENT,
+          // leaving superAdmin as the sole remaining SuperAdmin.
+          final demotedSecondSuper = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            studentTwo.id,
+            CampusFixRoles.student,
+          );
+          expect(demotedSecondSuper.role, CampusFixRoles.student);
+
+          // Last-SuperAdmin guard prevents demoting the sole remaining SuperAdmin via another caller session.
+          final promotedPeerAdmin = await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            regularAdmin.id,
+            CampusFixRoles.admin,
+          );
+          expect(promotedPeerAdmin.role, CampusFixRoles.admin);
+          await expectLater(
+            () => endpoints.userProfile.setUserRole(
+              regularAdminSession,
+              superAdmin.id,
+              CampusFixRoles.student,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
         },
       );
     },

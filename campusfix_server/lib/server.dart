@@ -83,4 +83,7 @@ void run(List<String> args) async {
 
   // Start the server.
   await pod.start();
+
+  // Promote any existing accounts whose emails match the server admin allowlist.
+  await syncAllAllowlistedAdminScopes(pod);
 }

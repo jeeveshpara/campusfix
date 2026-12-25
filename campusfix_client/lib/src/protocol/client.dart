@@ -38,15 +38,6 @@ class EndpointEmailIdp extends _iaic.EndpointEmailIdpBase {
   @override
   String get name => 'emailIdp';
 
-  /// Logs in the user and returns a new session.
-  ///
-  /// Throws an [EmailAccountLoginException] in case of errors, with reason:
-  /// - [EmailAccountLoginExceptionReason.invalidCredentials] if the email or
-  ///   password is incorrect.
-  /// - [EmailAccountLoginExceptionReason.tooManyAttempts] if there have been
-  ///   too many failed login attempts.
-  ///
-  /// Throws an [AuthUserBlockedException] if the auth user is blocked.
   @override
   _ida.Future<_iacc.AuthSuccess> login({
     required String email,
@@ -288,7 +279,7 @@ class EndpointUserProfile extends _isc.EndpointRef {
         {'fullName': fullName},
       );
 
-  /// Lists all users holding the `ADMIN` role (admin-only).
+  /// Lists all users holding `ADMIN` or `SUPER_ADMIN` roles (admin-only).
   _ida.Future<List<_i8xexyi8.CampusUserProfile>> listAdmins() =>
       caller.callServerEndpoint<List<_i8xexyi8.CampusUserProfile>>(
         'userProfile',
@@ -296,10 +287,30 @@ class EndpointUserProfile extends _isc.EndpointRef {
         {},
       );
 
-  /// Promotes or demotes a user's role (admin-only).
+  /// Lists all registered CampusFix users (students, admins, and superadmins)
+  /// with optional role and search filtering (admin-only).
+  _ida.Future<List<_i8xexyi8.CampusUserProfile>> listUsers({
+    String? role,
+    String? query,
+  }) => caller.callServerEndpoint<List<_i8xexyi8.CampusUserProfile>>(
+    'userProfile',
+    'listUsers',
+    {
+      'role': role,
+      'query': query,
+    },
+  );
+
+  /// Promotes or demotes a user's role across `STUDENT`, `ADMIN`, and
+  /// `SUPER_ADMIN`.
   ///
-  /// Revokes existing tokens for the target user so role changes apply
-  /// immediately on subsequent requests.
+  /// Regular `ADMIN` accounts may promote `STUDENT` users to `ADMIN` and
+  /// demote other regular `ADMIN` users back to `STUDENT`, but cannot assign
+  /// or modify `SUPER_ADMIN` accounts. `SUPER_ADMIN` accounts can transition
+  /// other users across all roles (`STUDENT`, `ADMIN`, `SUPER_ADMIN`), subject
+  /// to keeping at least one `SUPER_ADMIN` and respecting `superAdminEmails`.
+  /// Revokes existing tokens and live auth sessions so role changes apply
+  /// immediately.
   _ida.Future<_i8xexyi8.CampusUserProfile> setUserRole(
     _isc.UuidValue targetAuthUserId,
     String role,
