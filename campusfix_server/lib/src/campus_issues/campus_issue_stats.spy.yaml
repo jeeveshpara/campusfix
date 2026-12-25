@@ -12,3 +12,9 @@ fields:
   byLocation: Map<String, int>
   dailyTrend: Map<String, int>
   recentActivity: List<ComplaintStatusHistory>
+  slaBreached: int?
+  escalated: int?
+  urgent: int?
+  byPriority: Map<String, int>?
+  byDepartment: Map<String, int>?
+  averageSatisfactionRating: double?

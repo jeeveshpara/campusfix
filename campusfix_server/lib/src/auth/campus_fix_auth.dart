@@ -5,11 +5,13 @@ import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 
 import '../generated/protocol.dart';
+import '../organizations/tenant_service.dart';
 import 'campus_fix_email_sender.dart';
 
 /// Serverpod scopes representing CampusFix RBAC roles.
 abstract final class CampusFixScopes {
   static const Scope student = Scope('student');
+  static const Scope technician = Scope('technician');
   static const Scope admin = Scope('admin');
   static const Scope superAdmin = Scope('super_admin');
 }
@@ -17,6 +19,7 @@ abstract final class CampusFixScopes {
 /// Public role labels returned to clients.
 abstract final class CampusFixRoles {
   static const String student = 'STUDENT';
+  static const String technician = 'TECHNICIAN';
   static const String admin = 'ADMIN';
   static const String superAdmin = 'SUPER_ADMIN';
 }
@@ -42,6 +45,9 @@ String resolveRoleFromScopes(Iterable<Scope> scopes) {
   if (scopes.contains(CampusFixScopes.admin) || scopes.contains(Scope.admin)) {
     return CampusFixRoles.admin;
   }
+  if (scopes.contains(CampusFixScopes.technician)) {
+    return CampusFixRoles.technician;
+  }
   return CampusFixRoles.student;
 }
 
@@ -52,6 +58,31 @@ bool isSessionAdmin(Session session) {
   return auth.scopes.contains(CampusFixScopes.superAdmin) ||
       auth.scopes.contains(CampusFixScopes.admin) ||
       auth.scopes.contains(Scope.admin);
+}
+
+/// Returns `true` when [session] holds a Technician scope (excluding full Admin).
+bool isSessionTechnician(Session session) {
+  final auth = session.authenticated;
+  if (auth == null) return false;
+  return !isSessionAdmin(session) &&
+      auth.scopes.contains(CampusFixScopes.technician);
+}
+
+/// Returns `true` when [session] holds Operations Staff privileges (`ADMIN`,
+/// `SUPER_ADMIN`, or `TECHNICIAN`).
+bool isSessionStaff(Session session) =>
+    isSessionAdmin(session) || isSessionTechnician(session);
+
+/// Ensures the caller is authenticated AND holds Operations Staff privileges.
+UuidValue requireStaffUserId(Session session) {
+  final authUserId = requireAuthUserId(session);
+  if (!isSessionStaff(session)) {
+    throw CampusIssueException(
+      code: 'forbidden',
+      message: 'Operations staff privileges are required for this action.',
+    );
+  }
+  return authUserId;
 }
 
 /// Returns `true` when [session] holds the SuperAdmin scope.
@@ -288,12 +319,44 @@ void configureCampusFixAuth(Serverpod pod) {
     required UuidValue emailAccountId,
     required Transaction? transaction,
   }) async {
+    final defaultOrg = await TenantService.ensureDefaultOrganization(
+      session,
+      transaction: transaction,
+    );
+    final pendingOrgId = TenantService.peekPendingCampusForEmail(email);
+    final targetOrg = pendingOrgId != null
+        ? (await Organization.db.findById(
+                session,
+                pendingOrgId,
+                transaction: transaction,
+              )) ??
+              defaultOrg
+        : defaultOrg;
+
+    final tenantAdminEmails = TenantService.parseStringList(
+      targetOrg.adminEmailsJson,
+    ).map((e) => e.toLowerCase()).toSet();
+    final combinedAdminAllowlist = {...adminAllowlist, ...tenantAdminEmails};
+
     await assignInitialRoleScopes(
       session,
       email: email,
       authUserId: authUserId,
-      adminEmailAllowlist: adminAllowlist,
+      adminEmailAllowlist: combinedAdminAllowlist,
       superAdminEmailAllowlist: superAdminAllowlist,
+      transaction: transaction,
+    );
+
+    final updatedUser = await AuthServices.instance.authUsers.get(
+      session,
+      authUserId: authUserId,
+      transaction: transaction,
+    );
+    await TenantService.upsertMembership(
+      session,
+      organizationId: targetOrg.id!,
+      authUserId: authUserId,
+      role: resolveRoleFromScopes(updatedUser.scopes),
       transaction: transaction,
     );
   }

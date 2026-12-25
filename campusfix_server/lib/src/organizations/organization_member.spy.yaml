@@ -1,0 +1,15 @@
+class: OrganizationMember
+table: organization_member
+fields:
+  organizationId: int, relation(parent=organization, onDelete=Cascade)
+  authUserId: UuidValue, relation(parent=serverpod_auth_core_user, onDelete=Cascade)
+  role: String
+  departmentId: int?
+  department: CampusDepartment?, relation(field=departmentId, onDelete=SetNull)
+  joinedAt: DateTime
+indexes:
+  org_member_org_user_idx:
+    fields: organizationId, authUserId
+    unique: true
+  org_member_user_idx:
+    fields: authUserId

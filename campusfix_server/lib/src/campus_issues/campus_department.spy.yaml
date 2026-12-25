@@ -1,0 +1,15 @@
+class: CampusDepartment
+table: campus_department
+fields:
+  organizationId: int?
+  organization: Organization?, relation(field=organizationId, onDelete=SetNull)
+  code: String
+  name: String
+  description: String?
+  defaultCategories: String
+  isActive: bool
+  createdAt: DateTime
+indexes:
+  campus_department_org_code_idx:
+    fields: organizationId, code
+    unique: true

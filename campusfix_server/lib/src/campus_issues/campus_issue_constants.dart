@@ -4,6 +4,22 @@ abstract final class CampusIssueConstants {
   static const String statusInProgress = 'In Progress';
   static const String statusResolved = 'Resolved';
 
+  static const String priorityLow = 'Low';
+  static const String priorityMedium = 'Medium';
+  static const String priorityHigh = 'High';
+  static const String priorityUrgent = 'Urgent';
+
+  static const List<String> allowedPriorities = [
+    priorityLow,
+    priorityMedium,
+    priorityHigh,
+    priorityUrgent,
+  ];
+
+  static const Duration studentReopenWindow = Duration(days: 7);
+  static const int minSatisfactionRating = 1;
+  static const int maxSatisfactionRating = 5;
+
   static const Set<String> allowedStatuses = {
     statusPending,
     statusInProgress,
@@ -38,4 +54,30 @@ abstract final class CampusIssueConstants {
   static const int maxQueryLength = 120;
   static const int defaultListLimit = 100;
   static const int maxListLimit = 500;
+
+  static const String attachmentStorageId = 'private';
+  static const String attachmentKindStudentEvidence = 'STUDENT_EVIDENCE';
+  static const String attachmentKindAdminProof = 'ADMIN_PROOF';
+  static const Set<String> allowedAttachmentKinds = {
+    attachmentKindStudentEvidence,
+    attachmentKindAdminProof,
+  };
+  static const Set<String> allowedImageMimeTypes = {
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  };
+  static const Set<String> allowedVideoMimeTypes = {
+    'video/mp4',
+    'video/quicktime',
+    'video/webm',
+  };
+  static const Set<String> allowedAttachmentMimeTypes = {
+    ...allowedImageMimeTypes,
+    ...allowedVideoMimeTypes,
+  };
+  static const int maxImageAttachmentBytes = 5 * 1024 * 1024;
+  static const int maxVideoAttachmentBytes = 20 * 1024 * 1024;
+  static const int maxAttachmentsPerIssue = 10;
+  static const int maxAttachmentFileNameLength = 120;
 }

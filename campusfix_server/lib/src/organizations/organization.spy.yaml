@@ -1,0 +1,19 @@
+class: Organization
+table: organization
+fields:
+  name: String
+  slug: String
+  allowedEmailDomains: String?
+  requireDomainMatch: bool
+  autoVerifyAllowedDomains: bool
+  categoriesJson: String?
+  buildingsJson: String?
+  adminEmailsJson: String?
+  primaryColorHex: String?
+  isActive: bool
+  createdAt: DateTime
+  updatedAt: DateTime?
+indexes:
+  organization_slug_idx:
+    fields: slug
+    unique: true

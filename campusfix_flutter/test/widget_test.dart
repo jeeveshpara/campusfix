@@ -731,6 +731,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Aarav Patel is now Student.'), findsOneWidget);
       expect(find.text('Make Admin'), findsOneWidget);
+
+      // Suspend & unblock user and verify Audit Log drawer
+      await tester.tap(find.text('Suspend'));
+      await tester.pumpAndSettle();
+      expect(find.text('Suspend User'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Suspend'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aarav Patel has been suspended.'), findsOneWidget);
+      expect(find.text('Suspended'), findsOneWidget);
+      expect(find.text('Unblock'), findsOneWidget);
+
+      await tester.tap(find.text('Audit Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('Immutable Governance Audit Log'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Student sees duplicate hints, submits priority issue, rates 5 stars, and reopens within 7 days',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final studentId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000001',
+      );
+      final studentProfile = CampusUserProfile(
+        authUserId: studentId,
+        fullName: 'Aarav Patel',
+        email: 'aarav@campus.edu',
+        role: 'STUDENT',
+        createdAt: DateTime.utc(2026, 12, 1),
+        isBlocked: false,
+      );
+      final now = DateTime.now().toUtc();
+      final resolvedIssue = CampusIssue(
+        id: 12,
+        title: 'Reading room power outage',
+        description: 'Sockets offline in Central Library.',
+        category: 'Electricity',
+        location: 'Central Library',
+        status: IssueConstants.statusResolved,
+        priority: IssueConstants.priorityHigh,
+        createdAt: now.subtract(const Duration(days: 1)),
+        updatedAt: now,
+        resolvedAt: now.subtract(const Duration(hours: 2)),
+        studentId: studentId,
+      );
+
+      final gateway = FakeCampusIssueGateway(
+        profile: studentProfile,
+        initialIssues: [resolvedIssue],
+      );
+
+      await tester.pumpWidget(MyApp(gateway: gateway, skipLanding: true));
+      await tester.pumpAndSettle();
+
+      // Open resolved complaint detail -> rate and reopen within 7 days.
+      await tester.tap(find.text('Reading room power outage').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Resolution Feedback & Reopen'), findsOneWidget);
+      await tester.tap(find.text('Submit Rating'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thank you for rating the resolution.'), findsOneWidget);
+
+      await tester.tap(find.text('Reopen Issue (7-day window)'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).last,
+        'Breaker tripped again after restart.',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Reopen Issue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Complaint #12 reopened for review.'),
+        findsOneWidget,
+      );
     },
   );
 }

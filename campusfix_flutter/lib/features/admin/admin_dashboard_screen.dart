@@ -45,10 +45,14 @@ class AdminDashboardScreen extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               DashboardBanner(
-                eyebrow: 'Operations workspace',
-                title: 'Admin Overview',
+                eyebrow: controller.isTechnician && !controller.isVerifiedAdmin
+                    ? 'Department queue'
+                    : 'Operations workspace',
+                title: controller.isTechnician && !controller.isVerifiedAdmin
+                    ? 'Technician Overview'
+                    : 'Admin Overview',
                 description:
-                    'Monitor campus requests, assignments and resolution activity.',
+                    'Monitor campus requests, SLA targets, department routing, and resolution activity.',
                 actionLabel: 'All Complaints',
                 actionIcon: Icons.list_alt_rounded,
                 onAction: () {
@@ -56,6 +60,54 @@ class AdminDashboardScreen extends StatelessWidget {
                   onOpenQueue();
                 },
               ),
+              if (controller.isVerifiedAdmin) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Chip(
+                      avatar: Icon(
+                        Icons.warning_amber_rounded,
+                        size: 16,
+                        color: scheme.error,
+                      ),
+                      label: Text('SLA Breached: ${stats?.slaBreached ?? 0}'),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.priority_high_rounded, size: 16),
+                      label: Text('Urgent Open: ${stats?.urgent ?? 0}'),
+                    ),
+                    if (stats?.averageSatisfactionRating != null)
+                      Chip(
+                        avatar: const Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: Color(0xFFF59E0B),
+                        ),
+                        label: Text(
+                          'Avg Rating: ${stats!.averageSatisfactionRating!.toStringAsFixed(1)}/5',
+                        ),
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.timer_outlined, size: 16),
+                      label: const Text('Run SLA Check'),
+                      onPressed: () async {
+                        final escalated = await controller.runSlaScanNow();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'SLA scan finished: $escalated issue(s) escalated.',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
 
               if ((controller.isLoading || controller.isLoadingAdmin) &&

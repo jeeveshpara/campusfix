@@ -1,0 +1,7 @@
+class: AttachmentUploadRequest
+fields:
+  storageId: String
+  storagePath: String
+  uploadDescription: String
+  expiresAt: DateTime
+  maxFileSize: int

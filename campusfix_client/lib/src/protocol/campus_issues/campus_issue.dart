@@ -14,6 +14,8 @@ import 'package:campusfix_client/src/protocol/protocol.dart' as _iwem53fa;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import '../campus_issues/campus_department.dart' as _if1e39dt;
+import '../organizations/organization.dart' as _imqecrcy;
 
 abstract class CampusIssue
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
@@ -35,6 +37,20 @@ abstract class CampusIssue
     this.deletedAt,
     this.deletedBy,
     this.deletedByUser,
+    this.priority,
+    this.departmentId,
+    this.department,
+    this.firstResponseAt,
+    this.responseDueAt,
+    this.resolutionDueAt,
+    this.slaBreached,
+    this.escalatedAt,
+    this.upvoteCount,
+    this.satisfactionRating,
+    this.feedbackComment,
+    this.ratedAt,
+    this.organizationId,
+    this.organization,
   });
 
   factory CampusIssue({
@@ -55,6 +71,20 @@ abstract class CampusIssue
     DateTime? deletedAt,
     _isc.UuidValue? deletedBy,
     _iacc.AuthUser? deletedByUser,
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department,
+    DateTime? firstResponseAt,
+    DateTime? responseDueAt,
+    DateTime? resolutionDueAt,
+    bool? slaBreached,
+    DateTime? escalatedAt,
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt,
+    int? organizationId,
+    _imqecrcy.Organization? organization,
   }) = _CampusIssueImpl;
 
   factory CampusIssue.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -110,6 +140,48 @@ abstract class CampusIssue
           : _iwem53fa.Protocol().deserialize<_iacc.AuthUser>(
               jsonSerialization['deletedByUser'],
             ),
+      priority: jsonSerialization['priority'] as String?,
+      departmentId: jsonSerialization['departmentId'] as int?,
+      department: jsonSerialization['department'] == null
+          ? null
+          : _iwem53fa.Protocol().deserialize<_if1e39dt.CampusDepartment>(
+              jsonSerialization['department'],
+            ),
+      firstResponseAt: jsonSerialization['firstResponseAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['firstResponseAt'],
+            ),
+      responseDueAt: jsonSerialization['responseDueAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['responseDueAt'],
+            ),
+      resolutionDueAt: jsonSerialization['resolutionDueAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['resolutionDueAt'],
+            ),
+      slaBreached: jsonSerialization['slaBreached'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['slaBreached']),
+      escalatedAt: jsonSerialization['escalatedAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['escalatedAt'],
+            ),
+      upvoteCount: jsonSerialization['upvoteCount'] as int?,
+      satisfactionRating: jsonSerialization['satisfactionRating'] as int?,
+      feedbackComment: jsonSerialization['feedbackComment'] as String?,
+      ratedAt: jsonSerialization['ratedAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['ratedAt']),
+      organizationId: jsonSerialization['organizationId'] as int?,
+      organization: jsonSerialization['organization'] == null
+          ? null
+          : _iwem53fa.Protocol().deserialize<_imqecrcy.Organization>(
+              jsonSerialization['organization'],
+            ),
     );
   }
 
@@ -150,6 +222,34 @@ abstract class CampusIssue
 
   _iacc.AuthUser? deletedByUser;
 
+  String? priority;
+
+  int? departmentId;
+
+  _if1e39dt.CampusDepartment? department;
+
+  DateTime? firstResponseAt;
+
+  DateTime? responseDueAt;
+
+  DateTime? resolutionDueAt;
+
+  bool? slaBreached;
+
+  DateTime? escalatedAt;
+
+  int? upvoteCount;
+
+  int? satisfactionRating;
+
+  String? feedbackComment;
+
+  DateTime? ratedAt;
+
+  int? organizationId;
+
+  _imqecrcy.Organization? organization;
+
   /// Returns a shallow copy of this [CampusIssue]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -171,6 +271,22 @@ abstract class CampusIssue
     DateTime? deletedAt = const _isc.$UndefinedDateTime(),
     _isc.UuidValue? deletedBy = const _isc.$UndefinedUuidValue(),
     _iacc.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department =
+        const _UndefinedCampusIssue$department(),
+    DateTime? firstResponseAt = const _isc.$UndefinedDateTime(),
+    DateTime? responseDueAt = const _isc.$UndefinedDateTime(),
+    DateTime? resolutionDueAt = const _isc.$UndefinedDateTime(),
+    bool? slaBreached,
+    DateTime? escalatedAt = const _isc.$UndefinedDateTime(),
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt = const _isc.$UndefinedDateTime(),
+    int? organizationId,
+    _imqecrcy.Organization? organization =
+        const _UndefinedCampusIssue$organization(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -193,6 +309,20 @@ abstract class CampusIssue
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
       if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
       if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
+      if (priority != null) 'priority': priority,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (department != null) 'department': department?.toJson(),
+      if (firstResponseAt != null) 'firstResponseAt': firstResponseAt?.toJson(),
+      if (responseDueAt != null) 'responseDueAt': responseDueAt?.toJson(),
+      if (resolutionDueAt != null) 'resolutionDueAt': resolutionDueAt?.toJson(),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalatedAt != null) 'escalatedAt': escalatedAt?.toJson(),
+      if (upvoteCount != null) 'upvoteCount': upvoteCount,
+      if (satisfactionRating != null) 'satisfactionRating': satisfactionRating,
+      if (feedbackComment != null) 'feedbackComment': feedbackComment,
+      if (ratedAt != null) 'ratedAt': ratedAt?.toJson(),
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organization != null) 'organization': organization?.toJson(),
     };
   }
 
@@ -217,6 +347,21 @@ abstract class CampusIssue
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
       if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
       if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
+      if (priority != null) 'priority': priority,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (department != null) 'department': department?.toJsonForProtocol(),
+      if (firstResponseAt != null) 'firstResponseAt': firstResponseAt?.toJson(),
+      if (responseDueAt != null) 'responseDueAt': responseDueAt?.toJson(),
+      if (resolutionDueAt != null) 'resolutionDueAt': resolutionDueAt?.toJson(),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalatedAt != null) 'escalatedAt': escalatedAt?.toJson(),
+      if (upvoteCount != null) 'upvoteCount': upvoteCount,
+      if (satisfactionRating != null) 'satisfactionRating': satisfactionRating,
+      if (feedbackComment != null) 'feedbackComment': feedbackComment,
+      if (ratedAt != null) 'ratedAt': ratedAt?.toJson(),
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organization != null)
+        'organization': organization?.toJsonForProtocol(),
     };
   }
 
@@ -231,6 +376,16 @@ class _Undefined {}
 class _UndefinedCampusIssue$student extends _isc.UndefinedSentinel
     implements _iacc.AuthUser {
   const _UndefinedCampusIssue$student();
+}
+
+class _UndefinedCampusIssue$department extends _isc.UndefinedSentinel
+    implements _if1e39dt.CampusDepartment {
+  const _UndefinedCampusIssue$department();
+}
+
+class _UndefinedCampusIssue$organization extends _isc.UndefinedSentinel
+    implements _imqecrcy.Organization {
+  const _UndefinedCampusIssue$organization();
 }
 
 class _CampusIssueImpl extends CampusIssue {
@@ -252,6 +407,20 @@ class _CampusIssueImpl extends CampusIssue {
     DateTime? deletedAt,
     _isc.UuidValue? deletedBy,
     _iacc.AuthUser? deletedByUser,
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department,
+    DateTime? firstResponseAt,
+    DateTime? responseDueAt,
+    DateTime? resolutionDueAt,
+    bool? slaBreached,
+    DateTime? escalatedAt,
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt,
+    int? organizationId,
+    _imqecrcy.Organization? organization,
   }) : super._(
          id: id,
          title: title,
@@ -270,6 +439,20 @@ class _CampusIssueImpl extends CampusIssue {
          deletedAt: deletedAt,
          deletedBy: deletedBy,
          deletedByUser: deletedByUser,
+         priority: priority,
+         departmentId: departmentId,
+         department: department,
+         firstResponseAt: firstResponseAt,
+         responseDueAt: responseDueAt,
+         resolutionDueAt: resolutionDueAt,
+         slaBreached: slaBreached,
+         escalatedAt: escalatedAt,
+         upvoteCount: upvoteCount,
+         satisfactionRating: satisfactionRating,
+         feedbackComment: feedbackComment,
+         ratedAt: ratedAt,
+         organizationId: organizationId,
+         organization: organization,
        );
 
   /// Returns a shallow copy of this [CampusIssue]
@@ -294,6 +477,22 @@ class _CampusIssueImpl extends CampusIssue {
     DateTime? deletedAt = const _isc.$UndefinedDateTime(),
     _isc.UuidValue? deletedBy = const _isc.$UndefinedUuidValue(),
     _iacc.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
+    Object? priority = _Undefined,
+    Object? departmentId = _Undefined,
+    _if1e39dt.CampusDepartment? department =
+        const _UndefinedCampusIssue$department(),
+    DateTime? firstResponseAt = const _isc.$UndefinedDateTime(),
+    DateTime? responseDueAt = const _isc.$UndefinedDateTime(),
+    DateTime? resolutionDueAt = const _isc.$UndefinedDateTime(),
+    Object? slaBreached = _Undefined,
+    DateTime? escalatedAt = const _isc.$UndefinedDateTime(),
+    Object? upvoteCount = _Undefined,
+    Object? satisfactionRating = _Undefined,
+    Object? feedbackComment = _Undefined,
+    DateTime? ratedAt = const _isc.$UndefinedDateTime(),
+    Object? organizationId = _Undefined,
+    _imqecrcy.Organization? organization =
+        const _UndefinedCampusIssue$organization(),
   }) {
     return CampusIssue(
       id: id is int? ? id : this.id,
@@ -333,6 +532,38 @@ class _CampusIssueImpl extends CampusIssue {
       deletedByUser: deletedByUser is _isc.UndefinedSentinel
           ? this.deletedByUser?.copyWith()
           : deletedByUser,
+      priority: priority is String? ? priority : this.priority,
+      departmentId: departmentId is int? ? departmentId : this.departmentId,
+      department: department is _isc.UndefinedSentinel
+          ? this.department?.copyWith()
+          : department,
+      firstResponseAt: firstResponseAt is _isc.UndefinedSentinel
+          ? this.firstResponseAt
+          : firstResponseAt,
+      responseDueAt: responseDueAt is _isc.UndefinedSentinel
+          ? this.responseDueAt
+          : responseDueAt,
+      resolutionDueAt: resolutionDueAt is _isc.UndefinedSentinel
+          ? this.resolutionDueAt
+          : resolutionDueAt,
+      slaBreached: slaBreached is bool? ? slaBreached : this.slaBreached,
+      escalatedAt: escalatedAt is _isc.UndefinedSentinel
+          ? this.escalatedAt
+          : escalatedAt,
+      upvoteCount: upvoteCount is int? ? upvoteCount : this.upvoteCount,
+      satisfactionRating: satisfactionRating is int?
+          ? satisfactionRating
+          : this.satisfactionRating,
+      feedbackComment: feedbackComment is String?
+          ? feedbackComment
+          : this.feedbackComment,
+      ratedAt: ratedAt is _isc.UndefinedSentinel ? this.ratedAt : ratedAt,
+      organizationId: organizationId is int?
+          ? organizationId
+          : this.organizationId,
+      organization: organization is _isc.UndefinedSentinel
+          ? this.organization?.copyWith()
+          : organization,
     );
   }
 }

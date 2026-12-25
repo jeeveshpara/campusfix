@@ -1,0 +1,16 @@
+class: UserDeviceToken
+table: user_device_token
+fields:
+  authUserId: UuidValue, relation(parent=serverpod_auth_core_user, onDelete=Cascade)
+  fcmToken: String
+  platform: String
+  deviceLabel: String?
+  isActive: bool
+  createdAt: DateTime
+  updatedAt: DateTime
+indexes:
+  user_device_token_fcm_idx:
+    fields: fcmToken
+    unique: true
+  user_device_token_user_idx:
+    fields: authUserId, isActive

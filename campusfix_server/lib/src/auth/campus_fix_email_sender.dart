@@ -219,6 +219,74 @@ class CustomHttpEmailSender {
     }
   }
 
+  /// Sends a transactional status/assignment/SLA notification email over HTTPS.
+  Future<bool> sendTransactionalEmail({
+    required String email,
+    required String subject,
+    required String heading,
+    required String bodyText,
+    String? badgeLabel,
+    void Function(
+      String message, {
+      bool isError,
+      Object? error,
+      StackTrace? stackTrace,
+    })?
+    log,
+  }) async {
+    final safeHeading = const HtmlEscape().convert(heading);
+    final safeBody = const HtmlEscape()
+        .convert(bodyText)
+        .replaceAll('\n', '<br>');
+    final safeBadge = badgeLabel != null
+        ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;'
+              'background:#DBEAFE;color:#1E40AF;font-size:12px;font-weight:700;margin-bottom:12px;">'
+              '${const HtmlEscape().convert(badgeLabel)}</span>'
+        : '';
+
+    final htmlBody =
+        '<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;">'
+        '$safeBadge'
+        '<h2 style="color:#0F172A;margin:0 0 12px;">$safeHeading</h2>'
+        '<p style="color:#334155;font-size:15px;line-height:1.6;">$safeBody</p>'
+        '<p style="color:#64748B;font-size:12px;margin-top:20px;">'
+        'Sent automatically by CampusFix Operations. Manage email preferences inside CampusFix Settings.'
+        '</p></div>';
+
+    try {
+      final request = _buildRequest(
+        toEmail: email,
+        subject: subject,
+        textBody: '$heading\n\n$bodyText\n\n— CampusFix Operations',
+        htmlBody: htmlBody,
+      );
+      final response = await _httpClient
+          .post(request.uri, headers: request.headers, body: request.body)
+          .timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        log?.call(
+          'Sent CampusFix notification email via ${config.provider}.',
+          isError: false,
+        );
+        return true;
+      }
+      log?.call(
+        'Email provider ${config.provider} rejected notification email '
+        '(HTTP ${response.statusCode}).',
+        isError: true,
+      );
+      return false;
+    } catch (error, stackTrace) {
+      log?.call(
+        'Failed to deliver notification email via ${config.provider}.',
+        isError: true,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
   ({Uri uri, Map<String, String> headers, String body}) _buildRequest({
     required String toEmail,
     required String subject,

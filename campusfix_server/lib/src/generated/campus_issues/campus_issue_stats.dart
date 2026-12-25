@@ -29,6 +29,12 @@ abstract class CampusIssueStats
     required this.byLocation,
     required this.dailyTrend,
     required this.recentActivity,
+    this.slaBreached,
+    this.escalated,
+    this.urgent,
+    this.byPriority,
+    this.byDepartment,
+    this.averageSatisfactionRating,
   });
 
   factory CampusIssueStats({
@@ -44,6 +50,12 @@ abstract class CampusIssueStats
     required Map<String, int> byLocation,
     required Map<String, int> dailyTrend,
     required List<_iutmmgcl.ComplaintStatusHistory> recentActivity,
+    int? slaBreached,
+    int? escalated,
+    int? urgent,
+    Map<String, int>? byPriority,
+    Map<String, int>? byDepartment,
+    double? averageSatisfactionRating,
   }) = _CampusIssueStatsImpl;
 
   factory CampusIssueStats.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -70,6 +82,21 @@ abstract class CampusIssueStats
           .deserialize<List<_iutmmgcl.ComplaintStatusHistory>>(
             jsonSerialization['recentActivity'],
           ),
+      slaBreached: jsonSerialization['slaBreached'] as int?,
+      escalated: jsonSerialization['escalated'] as int?,
+      urgent: jsonSerialization['urgent'] as int?,
+      byPriority: jsonSerialization['byPriority'] == null
+          ? null
+          : _ihd7ouaa.Protocol().deserialize<Map<String, int>>(
+              jsonSerialization['byPriority'],
+            ),
+      byDepartment: jsonSerialization['byDepartment'] == null
+          ? null
+          : _ihd7ouaa.Protocol().deserialize<Map<String, int>>(
+              jsonSerialization['byDepartment'],
+            ),
+      averageSatisfactionRating:
+          (jsonSerialization['averageSatisfactionRating'] as num?)?.toDouble(),
     );
   }
 
@@ -97,6 +124,18 @@ abstract class CampusIssueStats
 
   List<_iutmmgcl.ComplaintStatusHistory> recentActivity;
 
+  int? slaBreached;
+
+  int? escalated;
+
+  int? urgent;
+
+  Map<String, int>? byPriority;
+
+  Map<String, int>? byDepartment;
+
+  double? averageSatisfactionRating;
+
   /// Returns a shallow copy of this [CampusIssueStats]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -113,6 +152,12 @@ abstract class CampusIssueStats
     Map<String, int>? byLocation,
     Map<String, int>? dailyTrend,
     List<_iutmmgcl.ComplaintStatusHistory>? recentActivity,
+    int? slaBreached,
+    int? escalated,
+    int? urgent,
+    Map<String, int>? byPriority = const _is.$UndefinedMap<String, int>(),
+    Map<String, int>? byDepartment = const _is.$UndefinedMap<String, int>(),
+    double? averageSatisfactionRating,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -131,6 +176,13 @@ abstract class CampusIssueStats
       'byLocation': byLocation.toJson(),
       'dailyTrend': dailyTrend.toJson(),
       'recentActivity': recentActivity.toJson(valueToJson: (v) => v.toJson()),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalated != null) 'escalated': escalated,
+      if (urgent != null) 'urgent': urgent,
+      if (byPriority != null) 'byPriority': byPriority?.toJson(),
+      if (byDepartment != null) 'byDepartment': byDepartment?.toJson(),
+      if (averageSatisfactionRating != null)
+        'averageSatisfactionRating': averageSatisfactionRating,
     };
   }
 
@@ -153,6 +205,13 @@ abstract class CampusIssueStats
       'recentActivity': recentActivity.toJson(
         valueToJson: (v) => v.toJsonForProtocol(),
       ),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalated != null) 'escalated': escalated,
+      if (urgent != null) 'urgent': urgent,
+      if (byPriority != null) 'byPriority': byPriority?.toJson(),
+      if (byDepartment != null) 'byDepartment': byDepartment?.toJson(),
+      if (averageSatisfactionRating != null)
+        'averageSatisfactionRating': averageSatisfactionRating,
     };
   }
 
@@ -178,6 +237,12 @@ class _CampusIssueStatsImpl extends CampusIssueStats {
     required Map<String, int> byLocation,
     required Map<String, int> dailyTrend,
     required List<_iutmmgcl.ComplaintStatusHistory> recentActivity,
+    int? slaBreached,
+    int? escalated,
+    int? urgent,
+    Map<String, int>? byPriority,
+    Map<String, int>? byDepartment,
+    double? averageSatisfactionRating,
   }) : super._(
          total: total,
          pending: pending,
@@ -191,6 +256,12 @@ class _CampusIssueStatsImpl extends CampusIssueStats {
          byLocation: byLocation,
          dailyTrend: dailyTrend,
          recentActivity: recentActivity,
+         slaBreached: slaBreached,
+         escalated: escalated,
+         urgent: urgent,
+         byPriority: byPriority,
+         byDepartment: byDepartment,
+         averageSatisfactionRating: averageSatisfactionRating,
        );
 
   /// Returns a shallow copy of this [CampusIssueStats]
@@ -210,6 +281,12 @@ class _CampusIssueStatsImpl extends CampusIssueStats {
     Map<String, int>? byLocation,
     Map<String, int>? dailyTrend,
     List<_iutmmgcl.ComplaintStatusHistory>? recentActivity,
+    Object? slaBreached = _Undefined,
+    Object? escalated = _Undefined,
+    Object? urgent = _Undefined,
+    Map<String, int>? byPriority = const _is.$UndefinedMap<String, int>(),
+    Map<String, int>? byDepartment = const _is.$UndefinedMap<String, int>(),
+    Object? averageSatisfactionRating = _Undefined,
   }) {
     return CampusIssueStats(
       total: total ?? this.total,
@@ -258,6 +335,34 @@ class _CampusIssueStatsImpl extends CampusIssueStats {
       recentActivity:
           recentActivity ??
           this.recentActivity.map((e0) => e0.copyWith()).toList(),
+      slaBreached: slaBreached is int? ? slaBreached : this.slaBreached,
+      escalated: escalated is int? ? escalated : this.escalated,
+      urgent: urgent is int? ? urgent : this.urgent,
+      byPriority: byPriority is _is.UndefinedSentinel
+          ? this.byPriority?.map(
+              (
+                key0,
+                value0,
+              ) => MapEntry(
+                key0,
+                value0,
+              ),
+            )
+          : byPriority,
+      byDepartment: byDepartment is _is.UndefinedSentinel
+          ? this.byDepartment?.map(
+              (
+                key0,
+                value0,
+              ) => MapEntry(
+                key0,
+                value0,
+              ),
+            )
+          : byDepartment,
+      averageSatisfactionRating: averageSatisfactionRating is double?
+          ? averageSatisfactionRating
+          : this.averageSatisfactionRating,
     );
   }
 }

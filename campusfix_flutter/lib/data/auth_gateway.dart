@@ -16,7 +16,31 @@ abstract interface class CampusAuthGateway {
     bool rememberMe = true,
   });
 
-  Future<UuidValue> startRegistration({required String email});
+  Future<UuidValue> startRegistration({
+    required String email,
+    String? campusSlug,
+  });
+
+  Future<UuidValue> startCollegeOnboarding({
+    required String email,
+    required String collegeName,
+    required String slug,
+  });
+
+  Future<AuthSuccess> finishCollegeRegistration({
+    required String registrationToken,
+    required String password,
+    required String fullName,
+    required String collegeName,
+    required String slug,
+    String? allowedEmailDomains,
+    bool requireDomainMatch = false,
+    List<String>? buildings,
+  });
+
+  Future<TenantPublicConfig> resolveCampus({String? host, String? slug});
+
+  Future<List<TenantPublicConfig>> listActiveCampuses();
 
   Future<String> verifyRegistrationCode({
     required UuidValue accountRequestId,
@@ -74,8 +98,67 @@ class ServerpodAuthGateway implements CampusAuthGateway {
   }
 
   @override
-  Future<UuidValue> startRegistration({required String email}) {
+  Future<UuidValue> startRegistration({
+    required String email,
+    String? campusSlug,
+  }) {
+    final cleanSlug = campusSlug?.trim();
+    if (cleanSlug != null && cleanSlug.isNotEmpty) {
+      return client.emailIdp.startCampusRegistration(
+        email: email.trim(),
+        campusSlug: cleanSlug,
+      );
+    }
     return client.emailIdp.startRegistration(email: email.trim());
+  }
+
+  @override
+  Future<UuidValue> startCollegeOnboarding({
+    required String email,
+    required String collegeName,
+    required String slug,
+  }) {
+    return client.emailIdp.startCollegeOnboarding(
+      email: email.trim(),
+      collegeName: collegeName.trim(),
+      slug: slug.trim().toLowerCase(),
+    );
+  }
+
+  @override
+  Future<AuthSuccess> finishCollegeRegistration({
+    required String registrationToken,
+    required String password,
+    required String fullName,
+    required String collegeName,
+    required String slug,
+    String? allowedEmailDomains,
+    bool requireDomainMatch = false,
+    List<String>? buildings,
+  }) async {
+    await authStorage.setPersistenceEnabled(true);
+    final authSuccess = await client.emailIdp.finishCollegeRegistration(
+      registrationToken: registrationToken,
+      password: password,
+      fullName: fullName.trim(),
+      collegeName: collegeName.trim(),
+      slug: slug.trim().toLowerCase(),
+      allowedEmailDomains: allowedEmailDomains?.trim(),
+      requireDomainMatch: requireDomainMatch,
+      buildings: buildings,
+    );
+    await authSessionManager.updateSignedInUser(authSuccess);
+    return authSuccess;
+  }
+
+  @override
+  Future<TenantPublicConfig> resolveCampus({String? host, String? slug}) {
+    return client.tenantConfig.resolveCampus(host: host, slug: slug);
+  }
+
+  @override
+  Future<List<TenantPublicConfig>> listActiveCampuses() {
+    return client.tenantConfig.listActiveCampuses();
   }
 
   @override
@@ -149,7 +232,7 @@ class ServerpodAuthGateway implements CampusAuthGateway {
   @override
   Future<bool> verifyIsAdmin() async {
     final role = (await client.userProfile.verifyRole()).trim().toUpperCase();
-    return role == 'ADMIN' || role == 'SUPER_ADMIN';
+    return role == 'ADMIN' || role == 'SUPER_ADMIN' || role == 'TECHNICIAN';
   }
 
   @override

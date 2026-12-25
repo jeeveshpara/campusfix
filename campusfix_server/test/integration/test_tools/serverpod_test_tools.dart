@@ -13,8 +13,14 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'dart:io' as _idi;
+import 'package:campusfix_server/src/generated/auth/role_audit_log.dart'
+    as _i5xlhqmo;
 import 'package:campusfix_server/src/generated/campus_issues/admin_issue_page.dart'
     as _inuyazc9;
+import 'package:campusfix_server/src/generated/campus_issues/attachment_upload_request.dart'
+    as _iq2139t3;
+import 'package:campusfix_server/src/generated/campus_issues/campus_department.dart'
+    as _ioa47w5d;
 import 'package:campusfix_server/src/generated/campus_issues/campus_issue.dart'
     as _iwqchfxc;
 import 'package:campusfix_server/src/generated/campus_issues/campus_issue_detail.dart'
@@ -23,7 +29,24 @@ import 'package:campusfix_server/src/generated/campus_issues/campus_issue_stats.
     as _iam5pzqg;
 import 'package:campusfix_server/src/generated/campus_issues/campus_user_profile.dart'
     as _iny0v6zh;
+import 'package:campusfix_server/src/generated/campus_issues/issue_attachment.dart'
+    as _idqg2ekc;
+import 'package:campusfix_server/src/generated/campus_issues/similar_issue_hint.dart'
+    as _itlvdlxs;
+import 'package:campusfix_server/src/generated/campus_issues/sla_policy.dart'
+    as _ijhqiosl;
+import 'package:campusfix_server/src/generated/future_calls.dart' as _i4i7ts56;
 import 'package:campusfix_server/src/generated/ideas/idea.dart' as _ijj4vwpx;
+import 'package:campusfix_server/src/generated/notifications/campus_issue_event.dart'
+    as _i1krzyhb;
+import 'package:campusfix_server/src/generated/notifications/user_device_token.dart'
+    as _iywaudom;
+import 'package:campusfix_server/src/generated/notifications/user_notification_preference.dart'
+    as _inf4xjdu;
+import 'package:campusfix_server/src/generated/organizations/organization.dart'
+    as _i6pf79i7;
+import 'package:campusfix_server/src/generated/organizations/tenant_public_config.dart'
+    as _idmpbknu;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
@@ -161,15 +184,23 @@ void withServerpod(
 }
 
 class TestEndpoints {
+  late final futureCalls = _FutureCalls();
+
   late final _EmailIdpEndpoint emailIdp;
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
   late final _UserProfileEndpoint userProfile;
 
+  late final _AttachmentEndpoint attachment;
+
   late final _CampusIssueEndpoint campusIssue;
 
   late final _IdeaEndpoint idea;
+
+  late final _NotificationEndpoint notification;
+
+  late final _TenantConfigEndpoint tenantConfig;
 }
 
 class _InternalTestEndpoints extends TestEndpoints
@@ -191,6 +222,10 @@ class _InternalTestEndpoints extends TestEndpoints
       endpoints,
       serializationManager,
     );
+    attachment = _AttachmentEndpoint(
+      endpoints,
+      serializationManager,
+    );
     campusIssue = _CampusIssueEndpoint(
       endpoints,
       serializationManager,
@@ -199,7 +234,19 @@ class _InternalTestEndpoints extends TestEndpoints
       endpoints,
       serializationManager,
     );
+    notification = _NotificationEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    tenantConfig = _TenantConfigEndpoint(
+      endpoints,
+      serializationManager,
+    );
   }
+}
+
+class _FutureCalls {
+  late final slaMonitor = _SlaMonitorFutureCall();
 }
 
 class _EmailIdpEndpoint {
@@ -211,6 +258,160 @@ class _EmailIdpEndpoint {
   final _is.EndpointDispatch _endpointDispatch;
 
   final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_is.UuidValue> startCampusRegistration(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String email,
+    String? campusSlug,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'emailIdp',
+            method: 'startCampusRegistration',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'emailIdp',
+          methodName: 'startCampusRegistration',
+          parameters: _ist.testObjectToJson({
+            'email': email,
+            'campusSlug': campusSlug,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_is.UuidValue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_is.UuidValue> startCollegeOnboarding(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String email,
+    required String collegeName,
+    required String slug,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'emailIdp',
+            method: 'startCollegeOnboarding',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'emailIdp',
+          methodName: 'startCollegeOnboarding',
+          parameters: _ist.testObjectToJson({
+            'email': email,
+            'collegeName': collegeName,
+            'slug': slug,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_is.UuidValue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iacs.AuthSuccess> finishCollegeRegistration(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String registrationToken,
+    required String password,
+    required String fullName,
+    required String collegeName,
+    required String slug,
+    String? allowedEmailDomains,
+    required bool requireDomainMatch,
+    List<String>? buildings,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'emailIdp',
+            method: 'finishCollegeRegistration',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'emailIdp',
+          methodName: 'finishCollegeRegistration',
+          parameters: _ist.testObjectToJson({
+            'registrationToken': registrationToken,
+            'password': password,
+            'fullName': fullName,
+            'collegeName': collegeName,
+            'slug': slug,
+            'allowedEmailDomains': allowedEmailDomains,
+            'requireDomainMatch': requireDomainMatch,
+            'buildings': buildings,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iacs.AuthSuccess>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iacs.AuthSuccess> finishRegistration(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String registrationToken,
+    required String password,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'emailIdp',
+            method: 'finishRegistration',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'emailIdp',
+          methodName: 'finishRegistration',
+          parameters: _ist.testObjectToJson({
+            'registrationToken': registrationToken,
+            'password': password,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iacs.AuthSuccess>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
 
   _ida.Future<_iacs.AuthSuccess> login(
     _ist.TestSessionBuilder sessionBuilder, {
@@ -306,41 +507,6 @@ class _EmailIdpEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<String>);
-        return _localReturnValue;
-      } finally {
-        await _localUniqueSession.close();
-      }
-    });
-  }
-
-  _ida.Future<_iacs.AuthSuccess> finishRegistration(
-    _ist.TestSessionBuilder sessionBuilder, {
-    required String registrationToken,
-    required String password,
-  }) async {
-    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
-      var _localUniqueSession =
-          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
-            endpoint: 'emailIdp',
-            method: 'finishRegistration',
-          );
-      try {
-        var _localCallContext = await _endpointDispatch.getMethodCallContext(
-          createSessionCallback: (_) => _localUniqueSession,
-          endpointPath: 'emailIdp',
-          methodName: 'finishRegistration',
-          parameters: _ist.testObjectToJson({
-            'registrationToken': registrationToken,
-            'password': password,
-          }),
-          serializationManager: _serializationManager,
-        );
-        var _localReturnValue =
-            await (_localCallContext.method.call(
-                  _localUniqueSession,
-                  _localCallContext.arguments,
-                )
-                as _ida.Future<_iacs.AuthSuccess>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -649,6 +815,36 @@ class _UserProfileEndpoint {
     });
   }
 
+  _ida.Future<List<_iny0v6zh.CampusUserProfile>> listAssignableStaff(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'userProfile',
+            method: 'listAssignableStaff',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'userProfile',
+          methodName: 'listAssignableStaff',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_iny0v6zh.CampusUserProfile>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<List<_iny0v6zh.CampusUserProfile>> listUsers(
     _ist.TestSessionBuilder sessionBuilder, {
     String? role,
@@ -687,8 +883,9 @@ class _UserProfileEndpoint {
   _ida.Future<_iny0v6zh.CampusUserProfile> setUserRole(
     _ist.TestSessionBuilder sessionBuilder,
     _is.UuidValue targetAuthUserId,
-    String role,
-  ) async {
+    String role, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -703,6 +900,7 @@ class _UserProfileEndpoint {
           parameters: _ist.testObjectToJson({
             'targetAuthUserId': targetAuthUserId,
             'role': role,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -712,6 +910,301 @@ class _UserProfileEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iny0v6zh.CampusUserProfile>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iny0v6zh.CampusUserProfile> setUserBlocked(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue targetAuthUserId,
+    bool blocked, {
+    String? reason,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'userProfile',
+            method: 'setUserBlocked',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'userProfile',
+          methodName: 'setUserBlocked',
+          parameters: _ist.testObjectToJson({
+            'targetAuthUserId': targetAuthUserId,
+            'blocked': blocked,
+            'reason': reason,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iny0v6zh.CampusUserProfile>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iny0v6zh.CampusUserProfile> setUserDepartment(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue targetAuthUserId,
+    int? departmentId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'userProfile',
+            method: 'setUserDepartment',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'userProfile',
+          methodName: 'setUserDepartment',
+          parameters: _ist.testObjectToJson({
+            'targetAuthUserId': targetAuthUserId,
+            'departmentId': departmentId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iny0v6zh.CampusUserProfile>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_i5xlhqmo.RoleAuditLog>> listRoleAuditLogs(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required int limit,
+    required int offset,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'userProfile',
+            method: 'listRoleAuditLogs',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'userProfile',
+          methodName: 'listRoleAuditLogs',
+          parameters: _ist.testObjectToJson({
+            'limit': limit,
+            'offset': offset,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_i5xlhqmo.RoleAuditLog>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _AttachmentEndpoint {
+  _AttachmentEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_iq2139t3.AttachmentUploadRequest> requestUploadUrl(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+    String fileName,
+    String mimeType,
+    int sizeBytes,
+    String kind,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'attachment',
+            method: 'requestUploadUrl',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'attachment',
+          methodName: 'requestUploadUrl',
+          parameters: _ist.testObjectToJson({
+            'issueId': issueId,
+            'fileName': fileName,
+            'mimeType': mimeType,
+            'sizeBytes': sizeBytes,
+            'kind': kind,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iq2139t3.AttachmentUploadRequest>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_idqg2ekc.IssueAttachment> confirmUpload(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+    String storagePath,
+    String fileName,
+    String mimeType,
+    int sizeBytes,
+    String kind,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'attachment',
+            method: 'confirmUpload',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'attachment',
+          methodName: 'confirmUpload',
+          parameters: _ist.testObjectToJson({
+            'issueId': issueId,
+            'storagePath': storagePath,
+            'fileName': fileName,
+            'mimeType': mimeType,
+            'sizeBytes': sizeBytes,
+            'kind': kind,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_idqg2ekc.IssueAttachment>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_idqg2ekc.IssueAttachment>> listForIssue(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'attachment',
+            method: 'listForIssue',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'attachment',
+          methodName: 'listForIssue',
+          parameters: _ist.testObjectToJson({'issueId': issueId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_idqg2ekc.IssueAttachment>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<String> getDownloadUrl(
+    _ist.TestSessionBuilder sessionBuilder,
+    int attachmentId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'attachment',
+            method: 'getDownloadUrl',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'attachment',
+          methodName: 'getDownloadUrl',
+          parameters: _ist.testObjectToJson({'attachmentId': attachmentId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<String>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<bool> deleteAttachment(
+    _ist.TestSessionBuilder sessionBuilder,
+    int attachmentId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'attachment',
+            method: 'deleteAttachment',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'attachment',
+          methodName: 'deleteAttachment',
+          parameters: _ist.testObjectToJson({'attachmentId': attachmentId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<bool>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -735,8 +1228,9 @@ class _CampusIssueEndpoint {
     String title,
     String description,
     String category,
-    String location,
-  ) async {
+    String location, {
+    String? priority,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -753,6 +1247,145 @@ class _CampusIssueEndpoint {
             'description': description,
             'category': category,
             'location': location,
+            'priority': priority,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iwqchfxc.CampusIssue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_itlvdlxs.SimilarIssueHint>> findSimilarIssues(
+    _ist.TestSessionBuilder sessionBuilder,
+    String title,
+    String location,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'findSimilarIssues',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'findSimilarIssues',
+          parameters: _ist.testObjectToJson({
+            'title': title,
+            'location': location,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_itlvdlxs.SimilarIssueHint>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwqchfxc.CampusIssue> toggleUpvote(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'toggleUpvote',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'toggleUpvote',
+          parameters: _ist.testObjectToJson({'issueId': issueId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iwqchfxc.CampusIssue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwqchfxc.CampusIssue> submitSatisfactionRating(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+    int rating, {
+    String? comment,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'submitSatisfactionRating',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'submitSatisfactionRating',
+          parameters: _ist.testObjectToJson({
+            'issueId': issueId,
+            'rating': rating,
+            'comment': comment,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iwqchfxc.CampusIssue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwqchfxc.CampusIssue> reopenIssue(
+    _ist.TestSessionBuilder sessionBuilder,
+    int issueId,
+    String reason,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'reopenIssue',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'reopenIssue',
+          parameters: _ist.testObjectToJson({
+            'issueId': issueId,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -887,12 +1520,16 @@ class _CampusIssueEndpoint {
     String? category,
     String? location,
     String? query,
+    String? priority,
+    int? departmentId,
     required bool onlyUnassigned,
     required bool onlyAssigned,
     required bool openOnly,
+    bool? onlySlaBreached,
     _is.UuidValue? assignedAdminId,
     DateTime? startDate,
     DateTime? endDate,
+    String? sortBy,
     required int limit,
     required int offset,
   }) async {
@@ -912,12 +1549,16 @@ class _CampusIssueEndpoint {
             'category': category,
             'location': location,
             'query': query,
+            'priority': priority,
+            'departmentId': departmentId,
             'onlyUnassigned': onlyUnassigned,
             'onlyAssigned': onlyAssigned,
             'openOnly': openOnly,
+            'onlySlaBreached': onlySlaBreached,
             'assignedAdminId': assignedAdminId,
             'startDate': startDate,
             'endDate': endDate,
+            'sortBy': sortBy,
             'limit': limit,
             'offset': offset,
           }),
@@ -1002,6 +1643,43 @@ class _CampusIssueEndpoint {
     });
   }
 
+  _ida.Future<_iwqchfxc.CampusIssue> reassignDepartment(
+    _ist.TestSessionBuilder sessionBuilder,
+    int id,
+    int departmentId, {
+    String? remarks,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'reassignDepartment',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'reassignDepartment',
+          parameters: _ist.testObjectToJson({
+            'id': id,
+            'departmentId': departmentId,
+            'remarks': remarks,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iwqchfxc.CampusIssue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_iwqchfxc.CampusIssue> updateStatus(
     _ist.TestSessionBuilder sessionBuilder,
     int id,
@@ -1067,6 +1745,135 @@ class _CampusIssueEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iwqchfxc.CampusIssue>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_ioa47w5d.CampusDepartment>> listDepartments(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'listDepartments',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'listDepartments',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_ioa47w5d.CampusDepartment>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_ijhqiosl.SlaPolicy>> listSlaPolicies(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'listSlaPolicies',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'listSlaPolicies',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_ijhqiosl.SlaPolicy>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ijhqiosl.SlaPolicy> upsertSlaPolicy(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String category,
+    required String priority,
+    required int firstResponseMinutes,
+    required int resolutionMinutes,
+    required int escalateUnassignedMinutes,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'upsertSlaPolicy',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'upsertSlaPolicy',
+          parameters: _ist.testObjectToJson({
+            'category': category,
+            'priority': priority,
+            'firstResponseMinutes': firstResponseMinutes,
+            'resolutionMinutes': resolutionMinutes,
+            'escalateUnassignedMinutes': escalateUnassignedMinutes,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ijhqiosl.SlaPolicy>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<int> runSlaScanNow(_ist.TestSessionBuilder sessionBuilder) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'campusIssue',
+            method: 'runSlaScanNow',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'campusIssue',
+          methodName: 'runSlaScanNow',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<int>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1243,5 +2050,432 @@ class _IdeaEndpoint {
         await _localUniqueSession.close();
       }
     });
+  }
+}
+
+class _NotificationEndpoint {
+  _NotificationEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Stream<_i1krzyhb.CampusIssueEvent> watchUpdates(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) {
+    var _localTestStreamManager =
+        _ist.TestStreamManager<_i1krzyhb.CampusIssueEvent>();
+    _ist.callStreamFunctionAndHandleExceptions(
+      () async {
+        var _localUniqueSession =
+            (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+              endpoint: 'notification',
+              method: 'watchUpdates',
+            );
+        var _localCallContext = await _endpointDispatch
+            .getMethodStreamCallContext(
+              createSessionCallback: (_) => _localUniqueSession,
+              endpointPath: 'notification',
+              methodName: 'watchUpdates',
+              arguments: {},
+              requestedInputStreams: [],
+              serializationManager: _serializationManager,
+            );
+        await _localTestStreamManager.callStreamMethod(
+          _localCallContext,
+          _localUniqueSession,
+          {},
+        );
+      },
+      _localTestStreamManager.outputStreamController,
+    );
+    return _localTestStreamManager.outputStreamController.stream;
+  }
+
+  _ida.Future<_inf4xjdu.UserNotificationPreference> getPreferences(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'notification',
+            method: 'getPreferences',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'notification',
+          methodName: 'getPreferences',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_inf4xjdu.UserNotificationPreference>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_inf4xjdu.UserNotificationPreference> updatePreferences(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required bool emailEnabled,
+    required bool pushEnabled,
+    required bool realtimeEnabled,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'notification',
+            method: 'updatePreferences',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'notification',
+          methodName: 'updatePreferences',
+          parameters: _ist.testObjectToJson({
+            'emailEnabled': emailEnabled,
+            'pushEnabled': pushEnabled,
+            'realtimeEnabled': realtimeEnabled,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_inf4xjdu.UserNotificationPreference>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iywaudom.UserDeviceToken> registerDeviceToken(
+    _ist.TestSessionBuilder sessionBuilder,
+    String fcmToken,
+    String platform, {
+    String? deviceLabel,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'notification',
+            method: 'registerDeviceToken',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'notification',
+          methodName: 'registerDeviceToken',
+          parameters: _ist.testObjectToJson({
+            'fcmToken': fcmToken,
+            'platform': platform,
+            'deviceLabel': deviceLabel,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iywaudom.UserDeviceToken>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<bool> unregisterDeviceToken(
+    _ist.TestSessionBuilder sessionBuilder,
+    String fcmToken,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'notification',
+            method: 'unregisterDeviceToken',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'notification',
+          methodName: 'unregisterDeviceToken',
+          parameters: _ist.testObjectToJson({'fcmToken': fcmToken}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<bool>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _TenantConfigEndpoint {
+  _TenantConfigEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_idmpbknu.TenantPublicConfig> resolveCampus(
+    _ist.TestSessionBuilder sessionBuilder, {
+    String? host,
+    String? slug,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'resolveCampus',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'resolveCampus',
+          parameters: _ist.testObjectToJson({
+            'host': host,
+            'slug': slug,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_idmpbknu.TenantPublicConfig>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_idmpbknu.TenantPublicConfig>> listActiveCampuses(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'listActiveCampuses',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'listActiveCampuses',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_idmpbknu.TenantPublicConfig>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_i6pf79i7.Organization>> listAllOrganizations(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'listAllOrganizations',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'listAllOrganizations',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_i6pf79i7.Organization>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i6pf79i7.Organization> getMyOrganization(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'getMyOrganization',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'getMyOrganization',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i6pf79i7.Organization>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i6pf79i7.Organization> createOrganization(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String name,
+    required String slug,
+    String? allowedEmailDomains,
+    required bool requireDomainMatch,
+    required bool autoVerifyAllowedDomains,
+    List<String>? categories,
+    List<String>? buildings,
+    List<String>? adminEmails,
+    String? primaryColorHex,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'createOrganization',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'createOrganization',
+          parameters: _ist.testObjectToJson({
+            'name': name,
+            'slug': slug,
+            'allowedEmailDomains': allowedEmailDomains,
+            'requireDomainMatch': requireDomainMatch,
+            'autoVerifyAllowedDomains': autoVerifyAllowedDomains,
+            'categories': categories,
+            'buildings': buildings,
+            'adminEmails': adminEmails,
+            'primaryColorHex': primaryColorHex,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i6pf79i7.Organization>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i6pf79i7.Organization> updateMyOrganization(
+    _ist.TestSessionBuilder sessionBuilder, {
+    String? name,
+    String? allowedEmailDomains,
+    bool? requireDomainMatch,
+    bool? autoVerifyAllowedDomains,
+    List<String>? categories,
+    List<String>? buildings,
+    List<String>? adminEmails,
+    String? primaryColorHex,
+    bool? isActive,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'tenantConfig',
+            method: 'updateMyOrganization',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'tenantConfig',
+          methodName: 'updateMyOrganization',
+          parameters: _ist.testObjectToJson({
+            'name': name,
+            'allowedEmailDomains': allowedEmailDomains,
+            'requireDomainMatch': requireDomainMatch,
+            'autoVerifyAllowedDomains': autoVerifyAllowedDomains,
+            'categories': categories,
+            'buildings': buildings,
+            'adminEmails': adminEmails,
+            'primaryColorHex': primaryColorHex,
+            'isActive': isActive,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i6pf79i7.Organization>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _SlaMonitorFutureCall {
+  Future<void> scanOverdue(_ist.TestSessionBuilder sessionBuilder) async {
+    var _localUniqueSession =
+        (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild();
+    try {
+      await _i4i7ts56.SlaMonitorScanOverdueFutureCall().invoke(
+        _localUniqueSession,
+        null,
+      );
+    } finally {
+      await _localUniqueSession.close();
+    }
   }
 }

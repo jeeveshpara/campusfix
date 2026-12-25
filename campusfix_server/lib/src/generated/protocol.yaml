@@ -1,8 +1,11 @@
 emailIdp:
+  - startCampusRegistration:
+  - startCollegeOnboarding:
+  - finishCollegeRegistration:
+  - finishRegistration:
   - login:
   - startRegistration:
   - verifyRegistrationCode:
-  - finishRegistration:
   - startPasswordReset:
   - verifyPasswordResetCode:
   - finishPasswordReset:
@@ -14,21 +17,53 @@ userProfile:
   - verifyRole:
   - updateFullName:
   - listAdmins:
+  - listAssignableStaff:
   - listUsers:
   - setUserRole:
+  - setUserBlocked:
+  - setUserDepartment:
+  - listRoleAuditLogs:
+attachment:
+  - requestUploadUrl:
+  - confirmUpload:
+  - listForIssue:
+  - getDownloadUrl:
+  - deleteAttachment:
 campusIssue:
   - create:
+  - findSimilarIssues:
+  - toggleUpvote:
+  - submitSatisfactionRating:
+  - reopenIssue:
   - list:
   - listMyIssues:
   - listAll:
   - listAllDetailed:
   - getDetail:
   - assign:
+  - reassignDepartment:
   - updateStatus:
   - addRemark:
+  - listDepartments:
+  - listSlaPolicies:
+  - upsertSlaPolicy:
+  - runSlaScanNow:
   - softDelete:
   - getStats:
 idea:
   - create:
   - list:
   - random:
+notification:
+  - watchUpdates:
+  - getPreferences:
+  - updatePreferences:
+  - registerDeviceToken:
+  - unregisterDeviceToken:
+tenantConfig:
+  - resolveCampus:
+  - listActiveCampuses:
+  - listAllOrganizations:
+  - getMyOrganization:
+  - createOrganization:
+  - updateMyOrganization:

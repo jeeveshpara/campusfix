@@ -1,0 +1,15 @@
+class: SlaPolicy
+table: sla_policy
+fields:
+  organizationId: int?
+  organization: Organization?, relation(field=organizationId, onDelete=SetNull)
+  category: String
+  priority: String
+  firstResponseMinutes: int
+  resolutionMinutes: int
+  escalateUnassignedMinutes: int
+  updatedAt: DateTime
+indexes:
+  sla_policy_org_cat_prio_idx:
+    fields: organizationId, category, priority
+    unique: true

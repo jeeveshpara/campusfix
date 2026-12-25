@@ -110,6 +110,60 @@ class AdminIssuesScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AppSpacing.xs),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    FilterChip(
+                      avatar: const Icon(Icons.warning_amber_rounded, size: 16),
+                      label: const Text('SLA Breached'),
+                      selected: controller.adminOnlySlaBreached,
+                      onSelected: (v) =>
+                          controller.setAdminSlaBreachedFilter(v),
+                    ),
+                    const SizedBox(width: 8),
+                    for (final priority in IssueConstants.priorities) ...[
+                      FilterChip(
+                        label: Text(priority),
+                        selected: controller.adminPriorityFilter == priority,
+                        onSelected: (selected) =>
+                            controller.setAdminPriorityFilter(
+                              selected ? priority : null,
+                            ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    for (final dept in controller.departments) ...[
+                      FilterChip(
+                        avatar: const Icon(Icons.apartment_rounded, size: 16),
+                        label: Text(dept.name),
+                        selected: controller.adminDepartmentFilter == dept.id,
+                        onSelected: (selected) =>
+                            controller.setAdminDepartmentFilter(
+                              selected ? dept.id : null,
+                            ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    ChoiceChip(
+                      label: const Text('Most Upvoted'),
+                      selected: controller.adminSortBy == 'most_upvoted',
+                      onSelected: (selected) => controller.setAdminSortBy(
+                        selected ? 'most_upvoted' : 'newest',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('SLA Due First'),
+                      selected: controller.adminSortBy == 'sla_due',
+                      onSelected: (selected) => controller.setAdminSortBy(
+                        selected ? 'sla_due' : 'newest',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppSpacing.md),
               if ((controller.isLoading || controller.isLoadingAdmin) &&
                   page == null)

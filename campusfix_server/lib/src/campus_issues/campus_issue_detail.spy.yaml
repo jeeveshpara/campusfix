@@ -4,3 +4,6 @@ fields:
   history: List<ComplaintStatusHistory>
   studentName: String?
   assignedAdminName: String?
+  departmentName: String?
+  hasUserUpvoted: bool?
+  attachments: List<IssueAttachment>?

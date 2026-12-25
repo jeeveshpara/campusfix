@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:campusfix_server/src/auth/campus_fix_auth.dart';
+import 'package:campusfix_server/src/campus_issues/campus_fix_ops_service.dart';
 import 'package:campusfix_server/src/campus_issues/campus_issue_constants.dart';
 import 'package:campusfix_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
@@ -25,8 +28,22 @@ void main() {
   const allowlistedAssignAdmin2Email = 'admin-assign-2@campusfix.test';
   const allowlistedReopenAdminEmail = 'admin-reopen@campusfix.test';
   const allowlistedDeleteAdminEmail = 'admin-delete@campusfix.test';
+  const allowlistedMediaAdminEmail = 'admin-media@campusfix.test';
+  const allowlistedNotifAdminEmail = 'admin-notif@campusfix.test';
+  const allowlistedTenantSuperAdminEmail = 'superadmin-tenant@campusfix.test';
+  const allowlistedDefaultTenantAdminEmail =
+      'admin-default-tenant@campusfix.test';
   const allowlistedSuperAdminEmail = 'superadmin@campusfix.test';
-  const superAdminAllowlist = {allowlistedSuperAdminEmail};
+  const allowlistedGovSuperAdminEmail = 'superadmin-gov@campusfix.test';
+  const allowlistedDeptSuperAdminEmail = 'superadmin-dept@campusfix.test';
+  const allowlistedSlaSuperAdminEmail = 'superadmin-sla@campusfix.test';
+  const superAdminAllowlist = {
+    allowlistedSuperAdminEmail,
+    allowlistedGovSuperAdminEmail,
+    allowlistedDeptSuperAdminEmail,
+    allowlistedSlaSuperAdminEmail,
+    allowlistedTenantSuperAdminEmail,
+  };
   const adminAllowlist = {
     allowlistedRbacAdminEmail,
     allowlistedIssuesAdminEmail,
@@ -35,6 +52,9 @@ void main() {
     allowlistedAssignAdmin2Email,
     allowlistedReopenAdminEmail,
     allowlistedDeleteAdminEmail,
+    allowlistedMediaAdminEmail,
+    allowlistedNotifAdminEmail,
+    allowlistedDefaultTenantAdminEmail,
   };
 
   AuthServices.set(
@@ -1647,6 +1667,842 @@ void main() {
                 'forbidden',
               ),
             ),
+          );
+        },
+      );
+
+      test(
+        'M8 governance: suspends/unblocks users and records immutable RoleAuditLog entries',
+        () async {
+          final superAdmin = await registerAndAuthenticate(
+            email: allowlistedGovSuperAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final targetStudent = await registerAndAuthenticate(
+            email: 'audit-target@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          final blocked = await endpoints.userProfile.setUserBlocked(
+            superAdmin.session,
+            targetStudent.id,
+            true,
+            reason: 'Repeated spam submissions',
+          );
+          expect(blocked.isBlocked, isTrue);
+
+          final unblocked = await endpoints.userProfile.setUserBlocked(
+            superAdmin.session,
+            targetStudent.id,
+            false,
+            reason: 'Appeal approved',
+          );
+          expect(unblocked.isBlocked, isFalse);
+
+          // Self-suspension is rejected.
+          await expectLater(
+            () => endpoints.userProfile.setUserBlocked(
+              superAdmin.session,
+              superAdmin.id,
+              true,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'validation_error',
+              ),
+            ),
+          );
+
+          final logs = await endpoints.userProfile.listRoleAuditLogs(
+            superAdmin.session,
+            limit: 50,
+            offset: 0,
+          );
+          expect(logs.any((l) => l.action == 'USER_BLOCKED'), isTrue);
+          expect(logs.any((l) => l.action == 'USER_UNBLOCKED'), isTrue);
+        },
+      );
+
+      test(
+        'M8 departments & technicians: auto-routes categories and scopes technician queue',
+        () async {
+          final superAdmin = await registerAndAuthenticate(
+            email: allowlistedDeptSuperAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final techUser = await registerAndAuthenticate(
+            email: 'tech-it@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final student = await registerAndAuthenticate(
+            email: 'dept-student@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          final departments = await endpoints.campusIssue.listDepartments(
+            superAdmin.session,
+          );
+          final itDept = departments.firstWhere((d) => d.code == 'IT_NETWORK');
+          final elecDept = departments.firstWhere(
+            (d) => d.code == 'ELECTRICAL',
+          );
+
+          await endpoints.userProfile.setUserRole(
+            superAdmin.session,
+            techUser.id,
+            CampusFixRoles.technician,
+          );
+          final updatedTech = await endpoints.userProfile.setUserDepartment(
+            superAdmin.session,
+            techUser.id,
+            itDept.id,
+          );
+          expect(updatedTech.role, CampusFixRoles.technician);
+          expect(updatedTech.departmentId, itDept.id);
+          expect(updatedTech.departmentName, 'IT / Network');
+
+          final techSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              techUser.id.toString(),
+              {CampusFixScopes.student, CampusFixScopes.technician},
+            ),
+          );
+
+          final wifiIssue = await endpoints.campusIssue.create(
+            student.session,
+            'Main library router offline',
+            'Reading room Wi-Fi keeps disconnecting.',
+            'Wi-Fi',
+            'Central Library',
+            priority: CampusIssueConstants.priorityHigh,
+          );
+          final powerIssue = await endpoints.campusIssue.create(
+            student.session,
+            'Lecture hall lights flickering',
+            'Breaker panel humming in Hall 2.',
+            'Electricity',
+            'Lecture Hall 2',
+          );
+
+          expect(wifiIssue.departmentId, itDept.id);
+          expect(powerIssue.departmentId, elecDept.id);
+
+          // Technician sees IT / Network issue, NOT Electrical issue.
+          final techPage = await endpoints.campusIssue.listAllDetailed(
+            techSession,
+            onlyUnassigned: false,
+            onlyAssigned: false,
+            openOnly: false,
+            limit: 20,
+            offset: 0,
+          );
+          expect(
+            techPage.items.map((r) => r.issue.id),
+            contains(wifiIssue.id),
+          );
+          expect(
+            techPage.items.map((r) => r.issue.id),
+            isNot(contains(powerIssue.id)),
+          );
+
+          // Technician can update IT issue, blocked from Electrical issue and admin-only APIs.
+          final inProg = await endpoints.campusIssue.updateStatus(
+            techSession,
+            wifiIssue.id!,
+            CampusIssueConstants.statusInProgress,
+            remarks: 'Inspecting switch port.',
+          );
+          expect(inProg.status, CampusIssueConstants.statusInProgress);
+          expect(inProg.firstResponseAt, isNotNull);
+
+          await expectLater(
+            () => endpoints.campusIssue.updateStatus(
+              techSession,
+              powerIssue.id!,
+              CampusIssueConstants.statusInProgress,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          await expectLater(
+            () => endpoints.userProfile.listUsers(techSession),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'M8 SLA & feedback: escalates overdue SLA, handles duplicate hints, upvotes, 1-5 rating, and 7-day reopen',
+        () async {
+          final superAdmin = await registerAndAuthenticate(
+            email: allowlistedSlaSuperAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final studentOne = await registerAndAuthenticate(
+            email: 'sla-student-1@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final studentTwo = await registerAndAuthenticate(
+            email: 'sla-student-2@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          final policies = await endpoints.campusIssue.listSlaPolicies(
+            superAdmin.session,
+          );
+          expect(policies, isNotEmpty);
+
+          final urgentPower = await endpoints.campusIssue.create(
+            studentOne.session,
+            'Block C generator fault',
+            'Backup power failing on Block C.',
+            'Electricity',
+            'Block C',
+            priority: CampusIssueConstants.priorityUrgent,
+          );
+          expect(urgentPower.responseDueAt, isNotNull);
+          expect(urgentPower.resolutionDueAt, isNotNull);
+
+          // Duplicate similarity hint & upvote ("Me Too").
+          final hints = await endpoints.campusIssue.findSimilarIssues(
+            studentTwo.session,
+            'generator fault in Block C',
+            'Block C',
+          );
+          expect(hints.map((h) => h.issueId), contains(urgentPower.id));
+
+          final upvoted = await endpoints.campusIssue.toggleUpvote(
+            studentTwo.session,
+            urgentPower.id!,
+          );
+          expect(upvoted.upvoteCount, 1);
+
+          final detail = await endpoints.campusIssue.getDetail(
+            studentOne.session,
+            urgentPower.id!,
+          );
+          expect(detail.departmentName, 'Electrical');
+
+          // Simulate overdue SLA scan 48 hours later -> marks breached & escalated.
+          final internalSession = sessionBuilder.build();
+          final escalated =
+              await CampusFixOpsService.scanAndEscalateOverdueIssues(
+                internalSession,
+                nowOverride: urgentPower.createdAt.add(
+                  const Duration(hours: 48),
+                ),
+              );
+          expect(escalated, greaterThanOrEqualTo(1));
+
+          final afterSla = await endpoints.campusIssue.getDetail(
+            superAdmin.session,
+            urgentPower.id!,
+          );
+          expect(afterSla.issue.slaBreached, isTrue);
+          expect(afterSla.issue.escalatedAt, isNotNull);
+
+          // Resolve, rate 5 stars, and reopen within 7 days.
+          await endpoints.campusIssue.updateStatus(
+            superAdmin.session,
+            urgentPower.id!,
+            CampusIssueConstants.statusResolved,
+            remarks: 'Replaced faulty relay.',
+          );
+
+          final rated = await endpoints.campusIssue.submitSatisfactionRating(
+            studentOne.session,
+            urgentPower.id!,
+            5,
+            comment: 'Very quick turnaround!',
+          );
+          expect(rated.satisfactionRating, 5);
+
+          final reopened = await endpoints.campusIssue.reopenIssue(
+            studentOne.session,
+            urgentPower.id!,
+            'Power tripped again overnight.',
+          );
+          expect(reopened.status, CampusIssueConstants.statusInProgress);
+
+          final stats = await endpoints.campusIssue.getStats(
+            superAdmin.session,
+          );
+          expect(stats.averageSatisfactionRating, isNotNull);
+          expect(stats.byDepartment?['Electrical'], greaterThanOrEqualTo(1));
+        },
+      );
+
+      test(
+        'M9: enforces secure media attachment upload, verification, download, and deletion RBAC',
+        () async {
+          final admin = await registerAndAuthenticate(
+            email: allowlistedMediaAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final studentOne = await registerAndAuthenticate(
+            email: 'media-student-1@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final studentTwo = await registerAndAuthenticate(
+            email: 'media-student-2@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          final issue = await endpoints.campusIssue.create(
+            studentOne.session,
+            'Leaking water pipe near library',
+            'Heavy water leak soaking corridor floor tiles.',
+            'Water',
+            'Central Library',
+          );
+
+          // Student cannot request ADMIN_PROOF upload.
+          await expectLater(
+            () => endpoints.attachment.requestUploadUrl(
+              studentOne.session,
+              issue.id!,
+              'proof.jpg',
+              'image/jpeg',
+              2048,
+              CampusIssueConstants.attachmentKindAdminProof,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Student One requests upload URL for STUDENT_EVIDENCE.
+          final uploadReq = await endpoints.attachment.requestUploadUrl(
+            studentOne.session,
+            issue.id!,
+            'broken_pipe.jpg',
+            'image/jpeg',
+            4,
+            CampusIssueConstants.attachmentKindStudentEvidence,
+          );
+          expect(uploadReq.storageId, 'private');
+          expect(
+            uploadReq.storagePath,
+            startsWith('campusfix/issues/${issue.id}/student_evidence/'),
+          );
+
+          // Confirm before upload exists in storage -> fails verification.
+          await expectLater(
+            () => endpoints.attachment.confirmUpload(
+              studentOne.session,
+              issue.id!,
+              uploadReq.storagePath,
+              'broken_pipe.jpg',
+              'image/jpeg',
+              4,
+              CampusIssueConstants.attachmentKindStudentEvidence,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'upload_not_verified',
+              ),
+            ),
+          );
+
+          // Simulate client direct binary upload to DatabaseCloudStorage.
+          final internalSession = sessionBuilder.build();
+          final privateStorage =
+              internalSession.server.serverpod.storage['private']!
+                  as DatabaseCloudStorage;
+          await privateStorage.storeUnverifiedFile(
+            session: internalSession,
+            path: uploadReq.storagePath,
+            byteData: ByteData.sublistView(
+              Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]),
+            ),
+          );
+
+          final studentEvidence = await endpoints.attachment.confirmUpload(
+            studentOne.session,
+            issue.id!,
+            uploadReq.storagePath,
+            'broken_pipe.jpg',
+            'image/jpeg',
+            4,
+            CampusIssueConstants.attachmentKindStudentEvidence,
+          );
+          expect(studentEvidence.id, isNotNull);
+          expect(
+            studentEvidence.kind,
+            CampusIssueConstants.attachmentKindStudentEvidence,
+          );
+
+          // Student Two cannot list or download Student One's attachment.
+          await expectLater(
+            () => endpoints.attachment.listForIssue(
+              studentTwo.session,
+              issue.id!,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          await expectLater(
+            () => endpoints.attachment.getDownloadUrl(
+              studentTwo.session,
+              studentEvidence.id!,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Admin attaches ADMIN_PROOF.
+          final proofReq = await endpoints.attachment.requestUploadUrl(
+            admin.session,
+            issue.id!,
+            'after_fix.png',
+            'image/png',
+            4,
+            CampusIssueConstants.attachmentKindAdminProof,
+          );
+          await privateStorage.storeUnverifiedFile(
+            session: internalSession,
+            path: proofReq.storagePath,
+            byteData: ByteData.sublistView(
+              Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]),
+            ),
+          );
+          final adminProof = await endpoints.attachment.confirmUpload(
+            admin.session,
+            issue.id!,
+            proofReq.storagePath,
+            'after_fix.png',
+            'image/png',
+            4,
+            CampusIssueConstants.attachmentKindAdminProof,
+          );
+          expect(
+            adminProof.kind,
+            CampusIssueConstants.attachmentKindAdminProof,
+          );
+
+          // Detail endpoint includes both attachments; Student One gets valid signed URL.
+          final detail = await endpoints.campusIssue.getDetail(
+            studentOne.session,
+            issue.id!,
+          );
+          expect(detail.attachments, hasLength(2));
+          final downloadUrl = await endpoints.attachment.getDownloadUrl(
+            studentOne.session,
+            adminProof.id!,
+          );
+          expect(downloadUrl, contains('method=temporaryFile'));
+
+          // Student One cannot delete Admin proof.
+          await expectLater(
+            () => endpoints.attachment.deleteAttachment(
+              studentOne.session,
+              adminProof.id!,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Student One can delete their own pending evidence; Admin deletes proof.
+          expect(
+            await endpoints.attachment.deleteAttachment(
+              studentOne.session,
+              studentEvidence.id!,
+            ),
+            isTrue,
+          );
+          expect(
+            await endpoints.attachment.deleteAttachment(
+              admin.session,
+              adminProof.id!,
+            ),
+            isTrue,
+          );
+          final remaining = await endpoints.attachment.listForIssue(
+            admin.session,
+            issue.id!,
+          );
+          expect(remaining, isEmpty);
+        },
+      );
+
+      test(
+        'M10: streams scoped real-time events and manages notification preferences and FCM device tokens',
+        () async {
+          final admin = await registerAndAuthenticate(
+            email: allowlistedNotifAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final studentOne = await registerAndAuthenticate(
+            email: 'notif-student-1@campusfix.test',
+            password: _randomTestSecret(),
+          );
+          final studentTwo = await registerAndAuthenticate(
+            email: 'notif-student-2@campusfix.test',
+            password: _randomTestSecret(),
+          );
+
+          // Notification preferences default to enabled and persist updates.
+          final defaultPrefs = await endpoints.notification.getPreferences(
+            studentOne.session,
+          );
+          expect(defaultPrefs.emailEnabled, isTrue);
+          expect(defaultPrefs.pushEnabled, isTrue);
+          expect(defaultPrefs.realtimeEnabled, isTrue);
+
+          final updatedPrefs = await endpoints.notification.updatePreferences(
+            studentOne.session,
+            emailEnabled: false,
+            pushEnabled: true,
+            realtimeEnabled: true,
+          );
+          expect(updatedPrefs.emailEnabled, isFalse);
+
+          // Device token lifecycle & ownership enforcement.
+          final registered = await endpoints.notification.registerDeviceToken(
+            studentOne.session,
+            'fcm_test_token_android_001',
+            'android',
+            deviceLabel: 'Pixel Test',
+          );
+          expect(registered.isActive, isTrue);
+          expect(registered.platform, 'android');
+
+          // Another student cannot deactivate Student One's token.
+          expect(
+            await endpoints.notification.unregisterDeviceToken(
+              studentTwo.session,
+              'fcm_test_token_android_001',
+            ),
+            isFalse,
+          );
+          expect(
+            await endpoints.notification.unregisterDeviceToken(
+              studentOne.session,
+              'fcm_test_token_android_001',
+            ),
+            isTrue,
+          );
+
+          // Real-time stream: scoped per student + staff.
+          final studentOneEvents = <CampusIssueEvent>[];
+          final studentTwoEvents = <CampusIssueEvent>[];
+          final adminEvents = <CampusIssueEvent>[];
+
+          final sub1 = endpoints.notification
+              .watchUpdates(studentOne.session)
+              .listen(studentOneEvents.add);
+          final sub2 = endpoints.notification
+              .watchUpdates(studentTwo.session)
+              .listen(studentTwoEvents.add);
+          final subAdmin = endpoints.notification
+              .watchUpdates(admin.session)
+              .listen(adminEvents.add);
+
+          // Allow stream subscriptions to attach before triggering mutations.
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+
+          final issue = await endpoints.campusIssue.create(
+            studentOne.session,
+            'Broken AC unit in Seminar Room',
+            'Air conditioner not cooling in Seminar Room B.',
+            'Electricity',
+            'Admin Annex',
+          );
+          await endpoints.campusIssue.updateStatus(
+            admin.session,
+            issue.id!,
+            CampusIssueConstants.statusInProgress,
+            remarks: 'Technician assigned for compressor check.',
+          );
+
+          // Wait briefly for MessageCentral delivery across listeners.
+          for (var i = 0; i < 20; i++) {
+            if (studentOneEvents.length >= 2 && adminEvents.length >= 2) break;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+
+          await sub1.cancel();
+          await sub2.cancel();
+          await subAdmin.cancel();
+
+          expect(
+            studentOneEvents.map((e) => e.eventType),
+            containsAll(['CREATED', 'UPDATED']),
+          );
+          expect(
+            adminEvents.map((e) => e.eventType),
+            containsAll(['CREATED', 'UPDATED']),
+          );
+          // Student Two must never receive Student One's private complaint events.
+          expect(
+            studentTwoEvents.where((e) => e.issue.id == issue.id),
+            isEmpty,
+          );
+        },
+      );
+
+      test(
+        'M11: creates multi-tenant campuses, enforces domain restriction, tenant admin allowlist, and strict isolation',
+        () async {
+          final superAdmin = await registerAndAuthenticate(
+            email: allowlistedTenantSuperAdminEmail,
+            password: _randomTestSecret(),
+          );
+          final defaultAdmin = await registerAndAuthenticate(
+            email: allowlistedDefaultTenantAdminEmail,
+            password: _randomTestSecret(),
+          );
+
+          // SuperAdmin creates a domain-restricted campus workspace.
+          final mitOrg = await endpoints.tenantConfig.createOrganization(
+            superAdmin.session,
+            name: 'MIT Engineering',
+            slug: 'mit',
+            allowedEmailDomains: 'mit.edu',
+            requireDomainMatch: true,
+            autoVerifyAllowedDomains: false,
+            buildings: const ['Stata Center', 'Lobby 7'],
+            adminEmails: const ['dean@mit.edu'],
+          );
+          expect(mitOrg.slug, 'mit');
+
+          final resolved = await endpoints.tenantConfig.resolveCampus(
+            sessionBuilder,
+            slug: 'mit',
+          );
+          expect(resolved.name, 'MIT Engineering');
+          expect(resolved.requireDomainMatch, isTrue);
+
+          // Public domain email rejected for MIT campus.
+          await expectLater(
+            () => endpoints.emailIdp.startCampusRegistration(
+              sessionBuilder,
+              email: 'intruder@gmail.com',
+              campusSlug: 'mit',
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'domain_restricted',
+              ),
+            ),
+          );
+
+          Future<({UuidValue id, TestSessionBuilder session})>
+          registerAtCampus({
+            required String email,
+            required String password,
+            required String slug,
+          }) async {
+            final reqId = await endpoints.emailIdp.startCampusRegistration(
+              sessionBuilder,
+              email: email,
+              campusSlug: slug,
+            );
+            final code = lastVerificationCodes[email.toLowerCase()]!;
+            final token = await endpoints.emailIdp.verifyRegistrationCode(
+              sessionBuilder,
+              accountRequestId: reqId,
+              verificationCode: code,
+            );
+            final auth = await endpoints.emailIdp.finishRegistration(
+              sessionBuilder,
+              registrationToken: token,
+              password: password,
+            );
+            return (
+              id: auth.authUserId,
+              session: sessionBuilder.copyWith(
+                authentication: AuthenticationOverride.authenticationInfo(
+                  auth.authUserId.toString(),
+                  auth.scopeNames.map((s) => Scope(s)).toSet(),
+                  authId: auth.token,
+                ),
+              ),
+            );
+          }
+
+          final mitStudent = await registerAtCampus(
+            email: 'student@mit.edu',
+            password: _randomTestSecret(),
+            slug: 'mit',
+          );
+          final mitDean = await registerAtCampus(
+            email: 'dean@mit.edu',
+            password: _randomTestSecret(),
+            slug: 'mit',
+          );
+
+          final mitStudentProfile = await endpoints.userProfile.me(
+            mitStudent.session,
+          );
+          final mitDeanProfile = await endpoints.userProfile.me(
+            mitDean.session,
+          );
+          expect(mitStudentProfile.organizationSlug, 'mit');
+          expect(mitStudentProfile.role, CampusFixRoles.student);
+          expect(mitDeanProfile.organizationSlug, 'mit');
+          expect(mitDeanProfile.role, CampusFixRoles.admin);
+
+          // MIT student submits complaint inside MIT campus.
+          final mitIssue = await endpoints.campusIssue.create(
+            mitStudent.session,
+            'Stata lab Wi-Fi outage',
+            'Access points offline across Stata third floor.',
+            'Wi-Fi',
+            'Stata Center',
+          );
+          expect(mitIssue.organizationId, mitOrg.id);
+
+          // MIT Admin sees the MIT issue and MIT users.
+          final mitPage = await endpoints.campusIssue.listAllDetailed(
+            mitDean.session,
+            onlyUnassigned: false,
+            onlyAssigned: false,
+            openOnly: false,
+            limit: 20,
+            offset: 0,
+          );
+          expect(mitPage.items.map((r) => r.issue.id), contains(mitIssue.id));
+          final mitUsers = await endpoints.userProfile.listUsers(
+            mitDean.session,
+          );
+          expect(mitUsers.map((u) => u.email), contains('student@mit.edu'));
+
+          // Default-campus Admin MUST NOT see MIT issues, MIT details, or MIT users.
+          final defaultAdminPage = await endpoints.campusIssue.listAllDetailed(
+            defaultAdmin.session,
+            onlyUnassigned: false,
+            onlyAssigned: false,
+            openOnly: false,
+            limit: 50,
+            offset: 0,
+          );
+          expect(
+            defaultAdminPage.items.map((r) => r.issue.id),
+            isNot(contains(mitIssue.id)),
+          );
+          await expectLater(
+            () => endpoints.campusIssue.getDetail(
+              defaultAdmin.session,
+              mitIssue.id!,
+            ),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          final defaultUsers = await endpoints.userProfile.listUsers(
+            defaultAdmin.session,
+          );
+          expect(
+            defaultUsers.map((u) => u.email),
+            isNot(contains('student@mit.edu')),
+          );
+        },
+      );
+
+      test(
+        'M11 college self-onboarding verifies OTP, provisions isolated campus, promotes creator to campus ADMIN only, and lists in listActiveCampuses',
+        () async {
+          const adminEmail = 'dean@dtu.test';
+          final password = _randomTestSecret();
+
+          final reqId = await endpoints.emailIdp.startCollegeOnboarding(
+            sessionBuilder,
+            email: adminEmail,
+            collegeName: 'Delhi Tech University',
+            slug: 'dtu',
+          );
+          final code = lastVerificationCodes[adminEmail]!;
+          final token = await endpoints.emailIdp.verifyRegistrationCode(
+            sessionBuilder,
+            accountRequestId: reqId,
+            verificationCode: code,
+          );
+          final auth = await endpoints.emailIdp.finishCollegeRegistration(
+            sessionBuilder,
+            registrationToken: token,
+            password: password,
+            fullName: 'Dr. Ananya Verma',
+            collegeName: 'Delhi Tech University',
+            slug: 'dtu',
+            allowedEmailDomains: 'dtu.test',
+            requireDomainMatch: true,
+            buildings: const ['Academic Block', 'Hostel 1'],
+          );
+
+          final adminSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              auth.authUserId.toString(),
+              auth.scopeNames.map((s) => Scope(s)).toSet(),
+              authId: auth.token,
+            ),
+          );
+
+          final profile = await endpoints.userProfile.me(adminSession);
+          expect(profile.role, CampusFixRoles.admin);
+          expect(profile.role, isNot(CampusFixRoles.superAdmin));
+          expect(profile.organizationSlug, 'dtu');
+          expect(profile.organizationName, 'Delhi Tech University');
+
+          // Must NOT have SUPER_ADMIN cross-campus management rights.
+          await expectLater(
+            () => endpoints.tenantConfig.listAllOrganizations(adminSession),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+
+          // Public directory lists the newly onboarded campus.
+          final directory = await endpoints.tenantConfig.listActiveCampuses(
+            sessionBuilder,
+          );
+          expect(
+            directory.map((c) => c.slug),
+            contains('dtu'),
           );
         },
       );

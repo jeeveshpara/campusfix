@@ -27,6 +27,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   String? _roleFilter;
   String _searchQuery = '';
   UuidValue? _updatingUserId;
+  bool _showAuditLog = false;
 
   @override
   void initState() {
@@ -134,6 +135,80 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     }
   }
 
+  Future<void> _confirmAndToggleBlock(CampusUserProfile user) async {
+    if (_updatingUserId != null) return;
+    final displayName = _displayName(user);
+    final nextBlocked = !user.isBlocked;
+
+    final result = await showDialog<({bool confirmed, String reason})>(
+      context: context,
+      builder: (_) => _SuspendUserDialog(
+        displayName: displayName,
+        nextBlocked: nextBlocked,
+      ),
+    );
+    if (result == null || !result.confirmed || !mounted) return;
+    final reason = result.reason;
+
+    setState(() => _updatingUserId = user.authUserId);
+    try {
+      await widget.controller.setUserBlocked(
+        user.authUserId,
+        nextBlocked,
+        reason: reason.isEmpty ? null : reason,
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            nextBlocked
+                ? '$displayName has been suspended.'
+                : '$displayName has been unblocked.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(widget.controller.friendlyErrorMessage(error)),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingUserId = null);
+    }
+  }
+
+  Future<void> _updateDepartment(
+    CampusUserProfile user,
+    int? departmentId,
+  ) async {
+    if (_updatingUserId != null) return;
+    setState(() => _updatingUserId = user.authUserId);
+    try {
+      await widget.controller.setUserDepartment(user.authUserId, departmentId);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Updated department for ${_displayName(user)}.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.controller.friendlyErrorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingUserId = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -167,13 +242,27 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 section: 'Access control',
                 title: 'Users & Administrators',
                 description:
-                    'View registered students and assign administrator roles.',
-                action: FilledButton.tonalIcon(
-                  onPressed: controller.isLoadingUsers
-                      ? null
-                      : () => controller.loadAdminUsers(),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Refresh Users'),
+                    'Manage students, technicians, departments, and admin governance.',
+                action: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          setState(() => _showAuditLog = !_showAuditLog),
+                      icon: const Icon(Icons.policy_outlined, size: 18),
+                      label: Text(
+                        _showAuditLog ? 'Hide Audit Log' : 'Audit Log',
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: controller.isLoadingUsers
+                          ? null
+                          : () => controller.loadAdminUsers(),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Refresh Users'),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -280,6 +369,20 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             const SizedBox(width: 8),
                             FilterChip(
                               avatar: const Icon(
+                                Icons.engineering_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('Technicians'),
+                              selected: _roleFilter == 'TECHNICIAN',
+                              onSelected: (_) => setState(
+                                () => _roleFilter = _roleFilter == 'TECHNICIAN'
+                                    ? null
+                                    : 'TECHNICIAN',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilterChip(
+                              avatar: const Icon(
                                 Icons.admin_panel_settings_outlined,
                                 size: 16,
                               ),
@@ -313,6 +416,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
+              if (_showAuditLog) ...[
+                _GovernanceAuditCard(logs: controller.roleAuditLogs),
+                const SizedBox(height: AppSpacing.md),
+              ],
               if (controller.isLoadingUsers && users.isEmpty)
                 const LoadingView(message: 'Loading registered users...')
               else if (controller.usersErrorMessage != null && users.isEmpty)
@@ -346,10 +453,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     if (constraints.maxWidth >= 780) {
                       return _DesktopUsersTable(
                         users: filtered,
+                        departments: controller.departments,
                         currentUserId: controller.currentProfile?.authUserId,
                         isCallerSuperAdmin: controller.isSuperAdmin,
                         updatingUserId: _updatingUserId,
                         onChangeRole: _confirmAndChangeRole,
+                        onToggleBlock: _confirmAndToggleBlock,
+                        onChangeDepartment: _updateDepartment,
                       );
                     }
                     return Column(
@@ -357,12 +467,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         for (final user in filtered) ...[
                           _MobileUserCard(
                             user: user,
+                            departments: controller.departments,
                             isCurrentUser:
                                 user.authUserId ==
                                 controller.currentProfile?.authUserId,
                             isCallerSuperAdmin: controller.isSuperAdmin,
                             isUpdating: _updatingUserId == user.authUserId,
                             onChangeRole: _confirmAndChangeRole,
+                            onToggleBlock: _confirmAndToggleBlock,
+                            onChangeDepartment: _updateDepartment,
                           ),
                           const SizedBox(height: AppSpacing.sm),
                         ],
@@ -381,18 +494,25 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 class _DesktopUsersTable extends StatelessWidget {
   const _DesktopUsersTable({
     required this.users,
+    required this.departments,
     required this.currentUserId,
     required this.isCallerSuperAdmin,
     required this.updatingUserId,
     required this.onChangeRole,
+    required this.onToggleBlock,
+    required this.onChangeDepartment,
   });
 
   final List<CampusUserProfile> users;
+  final List<CampusDepartment> departments;
   final UuidValue? currentUserId;
   final bool isCallerSuperAdmin;
   final UuidValue? updatingUserId;
   final Future<void> Function(CampusUserProfile user, String nextRole)
   onChangeRole;
+  final Future<void> Function(CampusUserProfile user) onToggleBlock;
+  final Future<void> Function(CampusUserProfile user, int? departmentId)
+  onChangeDepartment;
 
   @override
   Widget build(BuildContext context) {
@@ -402,14 +522,14 @@ class _DesktopUsersTable extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: DataTable(
           horizontalMargin: 16,
-          columnSpacing: 20,
+          columnSpacing: 16,
           dataRowMinHeight: 56,
-          dataRowMaxHeight: 84,
+          dataRowMaxHeight: 92,
           columns: const [
             DataColumn(label: Text('User')),
             DataColumn(label: Text('Email')),
             DataColumn(label: Text('Role')),
-            DataColumn(label: Text('Registered')),
+            DataColumn(label: Text('Department')),
             DataColumn(label: Text('Actions')),
           ],
           rows: [
@@ -418,7 +538,7 @@ class _DesktopUsersTable extends StatelessWidget {
                 cells: [
                   DataCell(
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 180),
+                      constraints: const BoxConstraints(maxWidth: 170),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -435,13 +555,17 @@ class _DesktopUsersTable extends StatelessWidget {
                             const SizedBox(width: 6),
                             const _YouChip(),
                           ],
+                          if (user.isBlocked) ...[
+                            const SizedBox(width: 6),
+                            const _BlockedChip(),
+                          ],
                         ],
                       ),
                     ),
                   ),
                   DataCell(
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 210),
+                      constraints: const BoxConstraints(maxWidth: 190),
                       child: Text(
                         user.email?.trim() ?? 'No email',
                         overflow: TextOverflow.ellipsis,
@@ -450,7 +574,15 @@ class _DesktopUsersTable extends StatelessWidget {
                   ),
                   DataCell(_RoleBadge(role: user.role)),
                   DataCell(
-                    Text(IssueConstants.formatTimestamp(user.createdAt)),
+                    _DepartmentSelector(
+                      user: user,
+                      departments: departments,
+                      isEnabled:
+                          updatingUserId == null &&
+                          (isCallerSuperAdmin ||
+                              user.role.toUpperCase() != 'SUPER_ADMIN'),
+                      onChanged: (deptId) => onChangeDepartment(user, deptId),
+                    ),
                   ),
                   DataCell(
                     _UserRoleActions(
@@ -459,6 +591,7 @@ class _DesktopUsersTable extends StatelessWidget {
                       isCallerSuperAdmin: isCallerSuperAdmin,
                       isUpdating: updatingUserId == user.authUserId,
                       onChangeRole: onChangeRole,
+                      onToggleBlock: onToggleBlock,
                     ),
                   ),
                 ],
@@ -473,18 +606,25 @@ class _DesktopUsersTable extends StatelessWidget {
 class _MobileUserCard extends StatelessWidget {
   const _MobileUserCard({
     required this.user,
+    required this.departments,
     required this.isCurrentUser,
     required this.isCallerSuperAdmin,
     required this.isUpdating,
     required this.onChangeRole,
+    required this.onToggleBlock,
+    required this.onChangeDepartment,
   });
 
   final CampusUserProfile user;
+  final List<CampusDepartment> departments;
   final bool isCurrentUser;
   final bool isCallerSuperAdmin;
   final bool isUpdating;
   final Future<void> Function(CampusUserProfile user, String nextRole)
   onChangeRole;
+  final Future<void> Function(CampusUserProfile user) onToggleBlock;
+  final Future<void> Function(CampusUserProfile user, int? departmentId)
+  onChangeDepartment;
 
   @override
   Widget build(BuildContext context) {
@@ -510,6 +650,7 @@ class _MobileUserCard extends StatelessWidget {
                         ),
                       ),
                       if (isCurrentUser) const _YouChip(),
+                      if (user.isBlocked) const _BlockedChip(),
                     ],
                   ),
                 ),
@@ -526,6 +667,18 @@ class _MobileUserCard extends StatelessWidget {
               'Joined ${IssueConstants.formatTimestamp(user.createdAt)}',
               style: theme.textTheme.bodySmall,
             ),
+            if (departments.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _DepartmentSelector(
+                user: user,
+                departments: departments,
+                isEnabled:
+                    !isUpdating &&
+                    (isCallerSuperAdmin ||
+                        user.role.toUpperCase() != 'SUPER_ADMIN'),
+                onChanged: (deptId) => onChangeDepartment(user, deptId),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             _UserRoleActions(
               user: user,
@@ -533,6 +686,7 @@ class _MobileUserCard extends StatelessWidget {
               isCallerSuperAdmin: isCallerSuperAdmin,
               isUpdating: isUpdating,
               onChangeRole: onChangeRole,
+              onToggleBlock: onToggleBlock,
             ),
           ],
         ),
@@ -548,6 +702,7 @@ class _UserRoleActions extends StatelessWidget {
     required this.isCallerSuperAdmin,
     required this.isUpdating,
     required this.onChangeRole,
+    required this.onToggleBlock,
   });
 
   final CampusUserProfile user;
@@ -556,6 +711,7 @@ class _UserRoleActions extends StatelessWidget {
   final bool isUpdating;
   final Future<void> Function(CampusUserProfile user, String nextRole)
   onChangeRole;
+  final Future<void> Function(CampusUserProfile user) onToggleBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +735,34 @@ class _UserRoleActions extends StatelessWidget {
       );
     }
 
+    if (role == 'SUPER_ADMIN' && !isCallerSuperAdmin) {
+      return Text(
+        'Protected',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    final blockButton = TextButton.icon(
+      onPressed: () => onToggleBlock(user),
+      icon: Icon(
+        user.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
+        size: 16,
+        color: user.isBlocked
+            ? theme.colorScheme.primary
+            : theme.colorScheme.error,
+      ),
+      label: Text(
+        user.isBlocked ? 'Unblock' : 'Suspend',
+        style: TextStyle(
+          color: user.isBlocked
+              ? theme.colorScheme.primary
+              : theme.colorScheme.error,
+        ),
+      ),
+    );
+
     if (role == 'STUDENT') {
       return Wrap(
         spacing: 8,
@@ -589,12 +773,38 @@ class _UserRoleActions extends StatelessWidget {
             icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
             label: const Text('Make Admin'),
           ),
+          OutlinedButton.icon(
+            onPressed: () => onChangeRole(user, 'TECHNICIAN'),
+            icon: const Icon(Icons.engineering_outlined, size: 16),
+            label: const Text('Make Technician'),
+          ),
           if (isCallerSuperAdmin)
             OutlinedButton.icon(
               onPressed: () => onChangeRole(user, 'SUPER_ADMIN'),
               icon: const Icon(Icons.workspace_premium_outlined, size: 16),
               label: const Text('Make SuperAdmin'),
             ),
+          blockButton,
+        ],
+      );
+    }
+
+    if (role == 'TECHNICIAN') {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: () => onChangeRole(user, 'ADMIN'),
+            icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+            label: const Text('Make Admin'),
+          ),
+          TextButton.icon(
+            onPressed: () => onChangeRole(user, 'STUDENT'),
+            icon: const Icon(Icons.person_remove_outlined, size: 16),
+            label: const Text('Make Student'),
+          ),
+          blockButton,
         ],
       );
     }
@@ -615,20 +825,12 @@ class _UserRoleActions extends StatelessWidget {
             icon: const Icon(Icons.person_remove_outlined, size: 16),
             label: const Text('Make Student'),
           ),
+          blockButton,
         ],
       );
     }
 
-    // SUPER_ADMIN
-    if (!isCallerSuperAdmin) {
-      return Text(
-        'Protected',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      );
-    }
-
+    // SUPER_ADMIN (caller is SUPER_ADMIN)
     return Wrap(
       spacing: 8,
       runSpacing: 6,
@@ -643,7 +845,180 @@ class _UserRoleActions extends StatelessWidget {
           icon: const Icon(Icons.person_remove_outlined, size: 16),
           label: const Text('Make Student'),
         ),
+        blockButton,
       ],
+    );
+  }
+}
+
+class _DepartmentSelector extends StatelessWidget {
+  const _DepartmentSelector({
+    required this.user,
+    required this.departments,
+    required this.isEnabled,
+    required this.onChanged,
+  });
+
+  final CampusUserProfile user;
+  final List<CampusDepartment> departments;
+  final bool isEnabled;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = user.role.toUpperCase();
+    if (role == 'STUDENT' || departments.isEmpty) {
+      return Text(
+        user.departmentName ?? '—',
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
+    return DropdownButton<int?>(
+      value: departments.any((d) => d.id == user.departmentId)
+          ? user.departmentId
+          : null,
+      underline: const SizedBox.shrink(),
+      isDense: true,
+      hint: const Text('Unassigned'),
+      items: [
+        const DropdownMenuItem<int?>(
+          value: null,
+          child: Text('Unassigned'),
+        ),
+        for (final dept in departments)
+          if (dept.id != null)
+            DropdownMenuItem<int?>(
+              value: dept.id,
+              child: Text(dept.name),
+            ),
+      ],
+      onChanged: isEnabled ? onChanged : null,
+    );
+  }
+}
+
+class _GovernanceAuditCard extends StatelessWidget {
+  const _GovernanceAuditCard({required this.logs});
+
+  final List<RoleAuditLog> logs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Immutable Governance Audit Log',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            if (logs.isEmpty)
+              Text(
+                'No governance audit entries recorded yet.',
+                style: theme.textTheme.bodySmall,
+              )
+            else
+              for (final log in logs.take(15))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    '${IssueConstants.formatTimestamp(log.createdAt)} • '
+                    '${log.actorDisplayName} → ${log.targetDisplayName}: '
+                    '${log.action} (${log.previousValue ?? '—'} → ${log.newValue ?? '—'})'
+                    '${log.reason != null ? ' — ${log.reason}' : ''}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SuspendUserDialog extends StatefulWidget {
+  const _SuspendUserDialog({
+    required this.displayName,
+    required this.nextBlocked,
+  });
+
+  final String displayName;
+  final bool nextBlocked;
+
+  @override
+  State<_SuspendUserDialog> createState() => _SuspendUserDialogState();
+}
+
+class _SuspendUserDialogState extends State<_SuspendUserDialog> {
+  final _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.nextBlocked ? 'Suspend User' : 'Unblock User'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.nextBlocked
+                ? 'Suspend ${widget.displayName}? Active sessions will be revoked immediately.'
+                : 'Restore access for ${widget.displayName}?',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reasonController,
+            decoration: const InputDecoration(
+              labelText: 'Audit reason (optional)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(
+            context,
+          ).pop((confirmed: true, reason: _reasonController.text.trim())),
+          child: Text(widget.nextBlocked ? 'Suspend' : 'Unblock'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BlockedChip extends StatelessWidget {
+  const _BlockedChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        'Suspended',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onErrorContainer,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -671,6 +1046,12 @@ class _RoleBadge extends StatelessWidget {
         Icons.admin_panel_settings_rounded,
         scheme.secondaryContainer,
         scheme.onSecondaryContainer,
+      ),
+      'TECHNICIAN' => (
+        'Technician',
+        Icons.engineering_rounded,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
       ),
       _ => (
         'Student',
@@ -742,5 +1123,6 @@ String _displayName(CampusUserProfile user) {
 String _roleDisplayLabel(String role) => switch (role.toUpperCase()) {
   'SUPER_ADMIN' => 'SuperAdmin',
   'ADMIN' => 'Admin',
+  'TECHNICIAN' => 'Technician',
   _ => 'Student',
 };

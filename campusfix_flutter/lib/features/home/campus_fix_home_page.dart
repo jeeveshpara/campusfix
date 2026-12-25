@@ -10,6 +10,8 @@ import '../../data/auth_gateway.dart';
 import '../auth/admin_login_screen.dart';
 import '../auth/login_screen.dart';
 import '../auth/register_screen.dart';
+import 'college_register_screen.dart';
+import 'colleges_directory_screen.dart';
 import 'home_hero_section.dart';
 import 'home_sections.dart';
 
@@ -26,6 +28,8 @@ class CampusFixHomePage extends StatefulWidget {
     required this.onEnterWorkspace,
     required this.onOpenSubmitIssue,
     this.onLogout,
+    this.onOpenCollegesDirectory,
+    this.onOpenCollegeRegister,
     required this.onToggleTheme,
     required this.isDark,
   });
@@ -38,6 +42,8 @@ class CampusFixHomePage extends StatefulWidget {
   final ValueChanged<AppRole> onEnterWorkspace;
   final VoidCallback onOpenSubmitIssue;
   final Future<void> Function()? onLogout;
+  final VoidCallback? onOpenCollegesDirectory;
+  final VoidCallback? onOpenCollegeRegister;
   final VoidCallback onToggleTheme;
   final bool isDark;
 
@@ -164,6 +170,55 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
             );
           }
         });
+  }
+
+  void _openCollegesDirectory() {
+    if (widget.onOpenCollegesDirectory != null) {
+      widget.onOpenCollegesDirectory!();
+      return;
+    }
+    SystemNavigator.routeInformationUpdated(uri: Uri(path: '/colleges'));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/colleges'),
+        builder: (_) => CollegesDirectoryScreen(
+          authGateway: widget.authGateway,
+          onOpenCollegeRegister: _openCollegeRegister,
+          onOpenCampusPortal: (_) => Navigator.of(context).pop(),
+          onOpenCampusStudentRegister: (_) {
+            Navigator.of(context).pop();
+            _openRegister();
+          },
+          onBackToHome: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _openCollegeRegister() {
+    if (widget.onOpenCollegeRegister != null) {
+      widget.onOpenCollegeRegister!();
+      return;
+    }
+    SystemNavigator.routeInformationUpdated(
+      uri: Uri(path: '/college/register'),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/college/register'),
+        builder: (_) => CollegeRegisterScreen(
+          authGateway: widget.authGateway,
+          onCollegeProvisioned: () async {
+            await widget.onAuthenticated(AppRole.admin);
+            if (mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          },
+          onOpenCollegesDirectory: _openCollegesDirectory,
+          onBackToHome: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
   }
 
   void _openRegister() {
@@ -341,6 +396,10 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                               _NavLinkButton(
                                 label: 'About',
                                 onPressed: () => _scrollToSection(_aboutKey),
+                              ),
+                              _NavLinkButton(
+                                label: 'Colleges',
+                                onPressed: _openCollegesDirectory,
                               ),
                               const Spacer(),
                               IconButton(

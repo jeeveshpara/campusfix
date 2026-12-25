@@ -56,6 +56,95 @@ class IssueCard extends StatelessWidget {
                             ),
                           ),
                         CategoryChip(category: issue.category),
+                        if (issue.priority != null &&
+                            issue.priority != IssueConstants.priorityMedium)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: IssueConstants.priorityColor(
+                                issue.priority!,
+                                theme.brightness,
+                              ).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  IssueConstants.priorityIcon(issue.priority!),
+                                  size: 12,
+                                  color: IssueConstants.priorityColor(
+                                    issue.priority!,
+                                    theme.brightness,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  issue.priority!,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: IssueConstants.priorityColor(
+                                      issue.priority!,
+                                      theme.brightness,
+                                    ),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (issue.slaBreached == true &&
+                            issue.status != IssueConstants.statusResolved)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.errorContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'SLA Breached',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onErrorContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        if ((issue.upvoteCount ?? 0) > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer.withValues(
+                                alpha: 0.7,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.thumb_up_outlined,
+                                  size: 12,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${issue.upvoteCount}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),

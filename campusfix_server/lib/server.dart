@@ -4,7 +4,10 @@ import 'package:serverpod_cloud_storage/serverpod_cloud_storage.dart';
 
 import 'src/auth/campus_fix_auth.dart';
 import 'src/cache_busting.dart';
+import 'src/campus_issues/campus_fix_ops_service.dart';
+import 'src/campus_issues/sla_monitor_future_call.dart';
 import 'src/generated/serverpod.dart';
+import 'src/organizations/tenant_service.dart';
 import 'src/web/routes/app_config_route.dart';
 
 /// The starting point of the Serverpod server.
@@ -86,4 +89,49 @@ void run(List<String> args) async {
 
   // Promote any existing accounts whose emails match the server admin allowlist.
   await syncAllAllowlistedAdminScopes(pod);
+
+  // Seed default departments/SLA policies and schedule recurring SLA monitor.
+  await _initializeOpsAndSlaMonitor(pod);
+}
+
+Future<void> _initializeOpsAndSlaMonitor(Serverpod pod) async {
+  final session = await pod.createSession();
+  try {
+    final defaultOrg = await TenantService.ensureDefaultOrganization(session);
+    await CampusFixOpsService.ensureDefaults(
+      session,
+      organizationId: defaultOrg.id,
+    );
+  } catch (error, stackTrace) {
+    session.log(
+      'Skipping M8 default department/SLA seeding: $error',
+      level: LogLevel.warning,
+      exception: error,
+      stackTrace: stackTrace,
+    );
+    return;
+  } finally {
+    await session.close();
+  }
+
+  try {
+    await pod.futureCalls.cancel(SlaMonitorFutureCall.recurringIdentifier);
+    await pod.futureCalls
+        .callRecurring(identifier: SlaMonitorFutureCall.recurringIdentifier)
+        .every(const Duration(minutes: 15))
+        .slaMonitor
+        .scanOverdue();
+  } catch (error, stackTrace) {
+    final logSession = await pod.createSession();
+    try {
+      logSession.log(
+        'Unable to schedule CampusFix SLA monitor: $error',
+        level: LogLevel.warning,
+        exception: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      await logSession.close();
+    }
+  }
 }

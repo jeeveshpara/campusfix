@@ -1,0 +1,14 @@
+class: IssueUpvote
+table: issue_upvote
+fields:
+  issueId: int
+  issue: CampusIssue?, relation(field=issueId, onDelete=Cascade)
+  userId: UuidValue
+  user: module:serverpod_auth_core:AuthUser?, relation(field=userId, onDelete=Cascade)
+  createdAt: DateTime
+indexes:
+  issue_upvote_issue_user_idx:
+    fields: issueId, userId
+    unique: true
+  issue_upvote_issue_idx:
+    fields: issueId

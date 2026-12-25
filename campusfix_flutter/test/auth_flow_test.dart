@@ -94,8 +94,107 @@ class FakeCampusAuthGateway implements CampusAuthGateway {
     return _authSuccessForRole(role);
   }
 
+  String? lastRegisteredCampusSlug;
+  final List<TenantPublicConfig> activeCampuses = [
+    TenantPublicConfig(
+      organizationId: 1,
+      name: 'CampusFix Main Campus',
+      slug: 'default',
+      allowedEmailDomains: const [],
+      requireDomainMatch: false,
+      categories: const [
+        'Wi-Fi',
+        'Electricity',
+        'Classroom',
+        'Water',
+        'Cleanliness',
+        'Other',
+      ],
+      buildings: const ['Central Library', 'Block A'],
+    ),
+  ];
+
   @override
-  Future<UuidValue> startRegistration({required String email}) async => _reqId;
+  Future<UuidValue> startRegistration({
+    required String email,
+    String? campusSlug,
+  }) async {
+    lastRegisteredCampusSlug = campusSlug;
+    return _reqId;
+  }
+
+  @override
+  Future<UuidValue> startCollegeOnboarding({
+    required String email,
+    required String collegeName,
+    required String slug,
+  }) async {
+    lastOnboardedCollegeSlug = slug;
+    return _reqId;
+  }
+
+  @override
+  Future<AuthSuccess> finishCollegeRegistration({
+    required String registrationToken,
+    required String password,
+    required String fullName,
+    required String collegeName,
+    required String slug,
+    String? allowedEmailDomains,
+    bool requireDomainMatch = false,
+    List<String>? buildings,
+  }) async {
+    lastRegisteredName = fullName;
+    lastOnboardedCollegeSlug = slug;
+    authenticated = true;
+    activeCampuses.add(
+      TenantPublicConfig(
+        organizationId: activeCampuses.length + 1,
+        name: collegeName,
+        slug: slug,
+        allowedEmailDomains:
+            allowedEmailDomains != null && allowedEmailDomains.trim().isNotEmpty
+            ? allowedEmailDomains.split(',').map((e) => e.trim()).toList()
+            : const [],
+        requireDomainMatch: requireDomainMatch,
+        categories: const [
+          'Wi-Fi',
+          'Electricity',
+          'Classroom',
+          'Water',
+          'Cleanliness',
+          'Other',
+        ],
+        buildings: buildings != null && buildings.isNotEmpty
+            ? buildings
+            : const ['Central Library', 'Block A'],
+      ),
+    );
+    issueGateway?.profile = CampusUserProfile(
+      authUserId: _adminId,
+      fullName: fullName,
+      email: 'admin@$slug.edu',
+      role: 'ADMIN',
+      createdAt: DateTime.utc(2026, 12, 26),
+      isBlocked: false,
+      organizationId: activeCampuses.length,
+      organizationName: collegeName,
+      organizationSlug: slug,
+    );
+    return _authSuccessForRole('ADMIN');
+  }
+
+  String? lastOnboardedCollegeSlug;
+
+  @override
+  Future<TenantPublicConfig> resolveCampus({String? host, String? slug}) async {
+    final target = slug?.trim().toLowerCase();
+    return activeCampuses.where((c) => c.slug == target).firstOrNull ??
+        activeCampuses.first;
+  }
+
+  @override
+  Future<List<TenantPublicConfig>> listActiveCampuses() async => activeCampuses;
 
   @override
   Future<String> verifyRegistrationCode({

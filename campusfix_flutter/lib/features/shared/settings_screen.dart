@@ -3,27 +3,79 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../state/campus_issue_controller.dart';
 
-/// Shared application Settings screen with working light/dark/system theming.
+/// Shared application Settings screen with working light/dark/system theming
+/// and backend-persisted Email, Push, and Live WebSocket notification toggles.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.themeMode,
     required this.onThemeModeChanged,
     required this.serverAddressLabel,
+    this.controller,
   });
 
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
   final String serverAddressLabel;
+  final CampusIssueController? controller;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _statusAlertsPreview = true;
-  bool _emailDigestPreview = false;
+  bool _fallbackEmailEnabled = true;
+  bool _fallbackPushEnabled = true;
+  bool _fallbackRealtimeEnabled = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctrl = widget.controller;
+      if (mounted && ctrl != null && ctrl.notificationPreference == null) {
+        ctrl.loadNotificationPreferences();
+      }
+    });
+  }
+
+  Future<void> _updatePrefs({
+    required bool emailEnabled,
+    required bool pushEnabled,
+    required bool realtimeEnabled,
+  }) async {
+    final ctrl = widget.controller;
+    if (ctrl == null) {
+      setState(() {
+        _fallbackEmailEnabled = emailEnabled;
+        _fallbackPushEnabled = pushEnabled;
+        _fallbackRealtimeEnabled = realtimeEnabled;
+      });
+      return;
+    }
+
+    try {
+      await ctrl.saveNotificationPreferences(
+        emailEnabled: emailEnabled,
+        pushEnabled: pushEnabled,
+        realtimeEnabled: realtimeEnabled,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notification preferences saved.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ctrl.friendlyErrorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,55 +144,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // Notifications preferences (device-local toggles)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+            // Notifications preferences (persisted on Serverpod backend)
+            AnimatedBuilder(
+              animation: widget.controller ?? Listenable.merge(const []),
+              builder: (context, _) {
+                final ctrl = widget.controller;
+                final pref = ctrl?.notificationPreference;
+                final emailEnabled =
+                    pref?.emailEnabled ?? _fallbackEmailEnabled;
+                final pushEnabled = pref?.pushEnabled ?? _fallbackPushEnabled;
+                final realtimeEnabled =
+                    pref?.realtimeEnabled ?? _fallbackRealtimeEnabled;
+                final busy = ctrl?.isSavingPreferences ?? false;
+
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.notifications_outlined,
-                          color: scheme.secondary,
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.notifications_outlined,
+                              color: scheme.secondary,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                'Notifications & Live Updates',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            if (busy)
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.xs),
+                        const SizedBox(height: 4),
                         Text(
-                          'Notifications',
-                          style: theme.textTheme.titleMedium,
+                          'Configure real-time dashboard streaming, transactional email alerts, and Android/Web FCM push alerts.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        SwitchListTile(
+                          key: const ValueKey('pref-realtime-switch'),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Live WebSocket updates'),
+                          subtitle: const Text(
+                            'Automatically refresh complaint statuses and counters in real time.',
+                          ),
+                          value: realtimeEnabled,
+                          onChanged: busy
+                              ? null
+                              : (v) => _updatePrefs(
+                                  emailEnabled: emailEnabled,
+                                  pushEnabled: pushEnabled,
+                                  realtimeEnabled: v,
+                                ),
+                        ),
+                        const Divider(),
+                        SwitchListTile(
+                          key: const ValueKey('pref-email-switch'),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Transactional email alerts'),
+                          subtitle: const Text(
+                            'Receive email updates on assignments, remarks, and resolutions.',
+                          ),
+                          value: emailEnabled,
+                          onChanged: busy
+                              ? null
+                              : (v) => _updatePrefs(
+                                  emailEnabled: v,
+                                  pushEnabled: pushEnabled,
+                                  realtimeEnabled: realtimeEnabled,
+                                ),
+                        ),
+                        const Divider(),
+                        SwitchListTile(
+                          key: const ValueKey('pref-push-switch'),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Mobile / Web push alerts (FCM)'),
+                          subtitle: const Text(
+                            'Deliver push notifications when registered with Firebase Cloud Messaging.',
+                          ),
+                          value: pushEnabled,
+                          onChanged: busy
+                              ? null
+                              : (v) => _updatePrefs(
+                                  emailEnabled: emailEnabled,
+                                  pushEnabled: v,
+                                  realtimeEnabled: realtimeEnabled,
+                                ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Device notification preferences. Verification and password-reset emails are always enabled via Serverpod Auth.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Status update alerts'),
-                      subtitle: const Text(
-                        'Notify when a complaint changes status.',
-                      ),
-                      value: _statusAlertsPreview,
-                      onChanged: (v) =>
-                          setState(() => _statusAlertsPreview = v),
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Weekly campus digest'),
-                      subtitle: const Text(
-                        'Summary of resolved and open campus issues.',
-                      ),
-                      value: _emailDigestPreview,
-                      onChanged: (v) => setState(() => _emailDigestPreview = v),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.md),
 

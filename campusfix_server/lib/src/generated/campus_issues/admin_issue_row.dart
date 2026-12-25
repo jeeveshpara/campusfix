@@ -20,12 +20,14 @@ abstract class AdminIssueRow
     required this.issue,
     this.studentDisplayName,
     this.assignedAdminName,
+    this.departmentName,
   });
 
   factory AdminIssueRow({
     required _iyu5dlgq.CampusIssue issue,
     String? studentDisplayName,
     String? assignedAdminName,
+    String? departmentName,
   }) = _AdminIssueRowImpl;
 
   factory AdminIssueRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -35,6 +37,7 @@ abstract class AdminIssueRow
       ),
       studentDisplayName: jsonSerialization['studentDisplayName'] as String?,
       assignedAdminName: jsonSerialization['assignedAdminName'] as String?,
+      departmentName: jsonSerialization['departmentName'] as String?,
     );
   }
 
@@ -44,6 +47,8 @@ abstract class AdminIssueRow
 
   String? assignedAdminName;
 
+  String? departmentName;
+
   /// Returns a shallow copy of this [AdminIssueRow]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -51,6 +56,7 @@ abstract class AdminIssueRow
     _iyu5dlgq.CampusIssue? issue,
     String? studentDisplayName,
     String? assignedAdminName,
+    String? departmentName,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -59,6 +65,7 @@ abstract class AdminIssueRow
       'issue': issue.toJson(),
       if (studentDisplayName != null) 'studentDisplayName': studentDisplayName,
       if (assignedAdminName != null) 'assignedAdminName': assignedAdminName,
+      if (departmentName != null) 'departmentName': departmentName,
     };
   }
 
@@ -69,6 +76,7 @@ abstract class AdminIssueRow
       'issue': issue.toJsonForProtocol(),
       if (studentDisplayName != null) 'studentDisplayName': studentDisplayName,
       if (assignedAdminName != null) 'assignedAdminName': assignedAdminName,
+      if (departmentName != null) 'departmentName': departmentName,
     };
   }
 
@@ -85,10 +93,12 @@ class _AdminIssueRowImpl extends AdminIssueRow {
     required _iyu5dlgq.CampusIssue issue,
     String? studentDisplayName,
     String? assignedAdminName,
+    String? departmentName,
   }) : super._(
          issue: issue,
          studentDisplayName: studentDisplayName,
          assignedAdminName: assignedAdminName,
+         departmentName: departmentName,
        );
 
   /// Returns a shallow copy of this [AdminIssueRow]
@@ -99,6 +109,7 @@ class _AdminIssueRowImpl extends AdminIssueRow {
     _iyu5dlgq.CampusIssue? issue,
     Object? studentDisplayName = _Undefined,
     Object? assignedAdminName = _Undefined,
+    Object? departmentName = _Undefined,
   }) {
     return AdminIssueRow(
       issue: issue ?? this.issue.copyWith(),
@@ -108,6 +119,9 @@ class _AdminIssueRowImpl extends AdminIssueRow {
       assignedAdminName: assignedAdminName is String?
           ? assignedAdminName
           : this.assignedAdminName,
+      departmentName: departmentName is String?
+          ? departmentName
+          : this.departmentName,
     );
   }
 }

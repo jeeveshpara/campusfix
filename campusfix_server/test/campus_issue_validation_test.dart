@@ -5,6 +5,8 @@ import 'package:campusfix_server/src/auth/campus_fix_email_sender.dart';
 import 'package:campusfix_server/src/campus_issues/campus_issue_constants.dart';
 import 'package:campusfix_server/src/campus_issues/campus_issue_validator.dart';
 import 'package:campusfix_server/src/generated/protocol.dart';
+import 'package:campusfix_server/src/notifications/fcm_push_sender.dart';
+import 'package:campusfix_server/src/organizations/tenant_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:serverpod/serverpod.dart';
@@ -48,6 +50,10 @@ void main() {
       expect(
         resolveRoleFromScopes({CampusFixScopes.superAdmin}),
         CampusFixRoles.superAdmin,
+      );
+      expect(
+        resolveRoleFromScopes({CampusFixScopes.technician}),
+        CampusFixRoles.technician,
       );
     });
   });
@@ -254,5 +260,236 @@ void main() {
         r'100\%\_block\\a',
       );
     });
+
+    test(
+      'validates attachment kinds, MIME types, sizes, filenames, and paths',
+      () {
+        expect(
+          CampusIssueValidator.requireValidAttachmentKind('student_evidence'),
+          CampusIssueConstants.attachmentKindStudentEvidence,
+        );
+        expect(
+          CampusIssueValidator.requireValidAttachmentKind('ADMIN_PROOF'),
+          CampusIssueConstants.attachmentKindAdminProof,
+        );
+        expect(
+          () => CampusIssueValidator.requireValidAttachmentKind('OTHER'),
+          throwsA(isA<CampusIssueException>()),
+        );
+
+        expect(
+          CampusIssueValidator.requireValidAttachmentMimeType(' IMAGE/JPEG '),
+          'image/jpeg',
+        );
+        expect(
+          () => CampusIssueValidator.requireValidAttachmentMimeType(
+            'application/x-msdownload',
+          ),
+          throwsA(isA<CampusIssueException>()),
+        );
+
+        expect(
+          CampusIssueValidator.requireValidAttachmentSize(
+            CampusIssueConstants.maxImageAttachmentBytes,
+            'image/png',
+          ),
+          CampusIssueConstants.maxImageAttachmentBytes,
+        );
+        expect(
+          () => CampusIssueValidator.requireValidAttachmentSize(
+            CampusIssueConstants.maxImageAttachmentBytes + 1,
+            'image/png',
+          ),
+          throwsA(isA<CampusIssueException>()),
+        );
+        expect(
+          CampusIssueValidator.requireValidAttachmentSize(
+            CampusIssueConstants.maxVideoAttachmentBytes,
+            'video/mp4',
+          ),
+          CampusIssueConstants.maxVideoAttachmentBytes,
+        );
+
+        expect(
+          CampusIssueValidator.requireValidAttachmentFileName(
+            r'C:\fakepath\../../damaged router (1).jpg',
+          ),
+          'damaged_router__1_.jpg',
+        );
+        expect(
+          CampusIssueValidator.requireValidAttachmentStoragePath(
+            'campusfix/issues/42/student_evidence/123_photo.jpg',
+            issueId: 42,
+            kind: 'STUDENT_EVIDENCE',
+          ),
+          'campusfix/issues/42/student_evidence/123_photo.jpg',
+        );
+        expect(
+          () => CampusIssueValidator.requireValidAttachmentStoragePath(
+            'campusfix/issues/99/student_evidence/123_photo.jpg',
+            issueId: 42,
+            kind: 'STUDENT_EVIDENCE',
+          ),
+          throwsA(isA<CampusIssueException>()),
+        );
+      },
+    );
+
+    test(
+      'M10 sends transactional notification emails and dispatches FCM HTTP v1 pushes',
+      () async {
+        late Map<String, dynamic> emailBody;
+        final emailClient = MockClient((request) async {
+          emailBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"id":"notif_1"}', 200);
+        });
+        final emailSender = CustomHttpEmailSender(
+          config: const CustomEmailProviderConfig(
+            provider: 'resend',
+            apiKey: 're_secret',
+            fromAddress: 'CampusFix <noreply@campus.test>',
+          ),
+          httpClient: emailClient,
+        );
+        final emailOk = await emailSender.sendTransactionalEmail(
+          email: 'student@campus.test',
+          subject: 'CampusFix: Complaint #12 — RESOLVED',
+          heading: 'Complaint #12 • Resolved',
+          bodyText: 'Power restored in Block C.',
+          badgeLabel: 'Resolved',
+        );
+        expect(emailOk, isTrue);
+        expect(emailBody['subject'], 'CampusFix: Complaint #12 — RESOLVED');
+        expect(emailBody['html'], contains('Resolved'));
+
+        expect(
+          resolveFcmConfigFromLookup(
+            (_) => '{"project_id":"demo"}',
+            environment: const {},
+          ),
+          isNull,
+        );
+        final validServiceJson = jsonEncode({
+          'project_id': 'campusfix-demo',
+          'client_email': 'fcm@campusfix-demo.iam.gserviceaccount.com',
+          'private_key':
+              '-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n',
+        });
+        final fcmConfig = resolveFcmConfigFromLookup(
+          (k) => k == 'fcmServiceAccountJson' ? validServiceJson : null,
+          environment: const {},
+        );
+        expect(fcmConfig, isNotNull);
+        expect(fcmConfig!.projectId, 'campusfix-demo');
+
+        final sentPayloads = <Map<String, dynamic>>[];
+        final fcmClient = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          sentPayloads.add(body);
+          final token = (body['message'] as Map<String, dynamic>)['token'];
+          if (token == 'stale-token') {
+            return http.Response(
+              '{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}',
+              404,
+            );
+          }
+          return http.Response(
+            '{"name":"projects/campusfix-demo/messages/1"}',
+            200,
+          );
+        });
+        final fcmSender = FcmPushSender(
+          config: fcmConfig,
+          authorizedClient: fcmClient,
+        );
+        final batch = await fcmSender.sendToTokens(
+          tokens: const ['valid-token', 'stale-token'],
+          title: 'Complaint #12 • Resolved',
+          body: 'Power restored in Block C.',
+          data: const {'issueId': '12', 'eventType': 'RESOLVED'},
+        );
+        expect(batch.sentCount, 1);
+        expect(batch.invalidTokens, ['stale-token']);
+        expect(sentPayloads, hasLength(2));
+      },
+    );
+
+    test(
+      'M11 validates campus slugs, host subdomain resolution, and email domain restrictions',
+      () {
+        expect(
+          TenantService.extractSlugFromHost('mit.campusfix.app'),
+          'mit',
+        );
+        expect(
+          TenantService.extractSlugFromHost('localhost:8082'),
+          isNull,
+        );
+        expect(
+          TenantService.extractSlugFromHost(
+            'campusfix-jeeveshpara.serverpod.space',
+          ),
+          isNull,
+        );
+        expect(TenantService.requireValidSlug('  IIT-Delhi  '), 'iit-delhi');
+        expect(
+          () => TenantService.requireValidSlug('ab'),
+          throwsA(isA<CampusIssueException>()),
+        );
+
+        final restrictedOrg = Organization(
+          id: 2,
+          name: 'MIT Campus',
+          slug: 'mit',
+          allowedEmailDomains: 'mit.edu,cs.mit.edu',
+          requireDomainMatch: true,
+          autoVerifyAllowedDomains: false,
+          adminEmailsJson: '["dean@mit.edu"]',
+          isActive: true,
+          createdAt: DateTime.utc(2026, 12, 25),
+        );
+        expect(
+          TenantService.isEmailAllowedForOrganization(
+            restrictedOrg,
+            'alex@mit.edu',
+          ),
+          isTrue,
+        );
+        expect(
+          TenantService.isEmailAllowedForOrganization(
+            restrictedOrg,
+            'outsider@gmail.com',
+          ),
+          isFalse,
+        );
+        expect(
+          TenantService.isTenantAllowlistedAdmin(
+            restrictedOrg,
+            'DEAN@MIT.EDU',
+          ),
+          isTrue,
+        );
+        expect(TenantService.requireCreatableSlug('dtu-main'), 'dtu-main');
+        for (final reserved in const [
+          'default',
+          'colleges',
+          'college',
+          'admin',
+          'login',
+          'register',
+        ]) {
+          expect(
+            () => TenantService.requireCreatableSlug(reserved),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'validation_error',
+              ),
+            ),
+          );
+        }
+      },
+    );
   });
 }

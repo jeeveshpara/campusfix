@@ -3,3 +3,4 @@ fields:
   issue: CampusIssue
   studentDisplayName: String?
   assignedAdminName: String?
+  departmentName: String?

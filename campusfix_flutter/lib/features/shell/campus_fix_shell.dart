@@ -8,6 +8,7 @@ import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../../state/campus_issue_controller.dart';
+import '../admin/admin_campuses_screen.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../admin/admin_issues_screen.dart';
 import '../admin/admin_reports_screen.dart';
@@ -150,6 +151,48 @@ class _CampusFixShellState extends State<CampusFixShell> {
       showInBottomBar: true,
     ),
     _NavItem(
+      label: 'Campuses',
+      icon: Icons.apartment_outlined,
+      selectedIcon: Icons.apartment_rounded,
+      section: 'Management',
+    ),
+    _NavItem(
+      label: 'Profile',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      section: 'Account',
+    ),
+    _NavItem(
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded,
+      section: 'Account',
+    ),
+  ];
+
+  static const List<_NavItem> _technicianItems = [
+    _NavItem(
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard_rounded,
+      section: 'Department Queue',
+      showInBottomBar: true,
+    ),
+    _NavItem(
+      label: 'All Complaints',
+      icon: Icons.list_alt_outlined,
+      selectedIcon: Icons.list_alt_rounded,
+      section: 'Department Queue',
+      showInBottomBar: true,
+    ),
+    _NavItem(
+      label: 'Resolution',
+      icon: Icons.assignment_turned_in_outlined,
+      selectedIcon: Icons.assignment_turned_in_rounded,
+      section: 'Department Queue',
+      showInBottomBar: true,
+    ),
+    _NavItem(
       label: 'Profile',
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
@@ -167,6 +210,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
   void initState() {
     super.initState();
     _studentIndex = widget.initialStudentIndex;
+    widget.controller.addListener(_onControllerRealtimeEvent);
     if (!widget.controller.isLoading && !widget.controller.hasLoaded) {
       widget.controller.loadIssues();
     }
@@ -175,9 +219,134 @@ class _CampusFixShellState extends State<CampusFixShell> {
   @override
   void didUpdateWidget(covariant CampusFixShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerRealtimeEvent);
+      widget.controller.addListener(_onControllerRealtimeEvent);
+    }
     if (oldWidget.initialStudentIndex != widget.initialStudentIndex) {
       _studentIndex = widget.initialStudentIndex;
     }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerRealtimeEvent);
+    super.dispose();
+  }
+
+  void _onControllerRealtimeEvent() {
+    final event = widget.controller.latestRealtimeEvent;
+    if (event == null || !mounted) return;
+    final myId = widget.controller.currentProfile?.authUserId;
+    widget.controller.clearLatestRealtimeEvent();
+    if (event.actorUserId != null && event.actorUserId == myId) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(event.summary),
+          action: event.issue.id != null
+              ? SnackBarAction(
+                  label: 'View',
+                  onPressed: () => _openIssueDetail(event.issue),
+                )
+              : null,
+        ),
+      );
+    });
+  }
+
+  Future<void> _showLiveFeedSheet() async {
+    final events = widget.controller.recentRealtimeEvents;
+    final connected = widget.controller.isRealtimeConnected;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final scheme = theme.colorScheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    connected
+                        ? Icons.wifi_tethering_rounded
+                        : Icons.wifi_tethering_off_rounded,
+                    color: connected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      connected
+                          ? 'Live Updates Connected'
+                          : 'Live Updates Paused',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '${events.length} recent',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (events.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  child: Text(
+                    'No live updates received yet in this session.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: events.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final e = events[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          backgroundColor: scheme.primaryContainer,
+                          child: Icon(
+                            Icons.bolt_rounded,
+                            color: scheme.onPrimaryContainer,
+                            size: 18,
+                          ),
+                        ),
+                        title: Text(e.summary),
+                        subtitle: Text(
+                          '${e.eventType} • ${IssueConstants.formatTimestamp(e.timestamp)}',
+                        ),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _openIssueDetail(e.issue);
+                        },
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openIssueById(int issueId) async {
@@ -247,13 +416,20 @@ class _CampusFixShellState extends State<CampusFixShell> {
       listenable: widget.controller,
       builder: (context, _) {
         final isAdmin = widget.controller.role == AppRole.admin;
-        final items = isAdmin ? _adminItems : _studentItems;
-        final currentIndex = isAdmin ? _adminIndex : _studentIndex;
+        final isVerifiedAdmin = widget.controller.isVerifiedAdmin;
+        final isTechnician = widget.controller.isTechnician;
+        final isOperationsStaff = widget.controller.isOperationsStaff;
+        final isSuperAdmin = widget.controller.isSuperAdmin;
+        final items = isAdmin
+            ? (isTechnician && !isVerifiedAdmin
+                  ? _technicianItems
+                  : _adminItems)
+            : _studentItems;
+        final rawIndex = isAdmin ? _adminIndex : _studentIndex;
+        final currentIndex = rawIndex < items.length ? rawIndex : 0;
         final currentTitle = items[currentIndex].label;
         final isDark = Theme.of(context).brightness == Brightness.dark;
 
-        final isVerifiedAdmin = widget.controller.isVerifiedAdmin;
-        final isSuperAdmin = widget.controller.isSuperAdmin;
         final isInitialSessionLoading =
             !widget.controller.hasLoaded &&
             widget.controller.isLoading &&
@@ -268,7 +444,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
         }
 
         final body = isAdmin
-            ? (!isVerifiedAdmin
+            ? (!isOperationsStaff
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -336,39 +512,72 @@ class _CampusFixShellState extends State<CampusFixShell> {
                       ),
                     )
                   : IndexedStack(
-                      index: _adminIndex,
-                      children: [
-                        AdminDashboardScreen(
-                          controller: widget.controller,
-                          onOpenQueue: () => _selectIndex(1),
-                          onIssueTap: _openIssueDetail,
-                          onOpenIssueById: _openIssueById,
-                        ),
-                        AdminIssuesScreen(
-                          controller: widget.controller,
-                          onIssueTap: _openIssueDetail,
-                        ),
-                        AdminResolutionScreen(
-                          controller: widget.controller,
-                          onIssueTap: _openIssueDetail,
-                        ),
-                        AdminReportsScreen(
-                          controller: widget.controller,
-                          onOpenQueue: () => _selectIndex(1),
-                        ),
-                        AdminUsersScreen(controller: widget.controller),
-                        ProfileScreen(
-                          controller: widget.controller,
-                          onBackToLanding: widget.onBackToLanding,
-                          onUpdateName: widget.onUpdateProfileName,
-                          onLogout: widget.onLogout,
-                        ),
-                        SettingsScreen(
-                          themeMode: widget.themeMode,
-                          onThemeModeChanged: widget.onThemeModeChanged,
-                          serverAddressLabel: widget.serverAddressLabel,
-                        ),
-                      ],
+                      index: currentIndex,
+                      children: isTechnician && !isVerifiedAdmin
+                          ? [
+                              AdminDashboardScreen(
+                                controller: widget.controller,
+                                onOpenQueue: () => _selectIndex(1),
+                                onIssueTap: _openIssueDetail,
+                                onOpenIssueById: _openIssueById,
+                              ),
+                              AdminIssuesScreen(
+                                controller: widget.controller,
+                                onIssueTap: _openIssueDetail,
+                              ),
+                              AdminResolutionScreen(
+                                controller: widget.controller,
+                                onIssueTap: _openIssueDetail,
+                              ),
+                              ProfileScreen(
+                                controller: widget.controller,
+                                onBackToLanding: widget.onBackToLanding,
+                                onUpdateName: widget.onUpdateProfileName,
+                                onLogout: widget.onLogout,
+                              ),
+                              SettingsScreen(
+                                themeMode: widget.themeMode,
+                                onThemeModeChanged: widget.onThemeModeChanged,
+                                serverAddressLabel: widget.serverAddressLabel,
+                                controller: widget.controller,
+                              ),
+                            ]
+                          : [
+                              AdminDashboardScreen(
+                                controller: widget.controller,
+                                onOpenQueue: () => _selectIndex(1),
+                                onIssueTap: _openIssueDetail,
+                                onOpenIssueById: _openIssueById,
+                              ),
+                              AdminIssuesScreen(
+                                controller: widget.controller,
+                                onIssueTap: _openIssueDetail,
+                              ),
+                              AdminResolutionScreen(
+                                controller: widget.controller,
+                                onIssueTap: _openIssueDetail,
+                              ),
+                              AdminReportsScreen(
+                                controller: widget.controller,
+                                onOpenQueue: () => _selectIndex(1),
+                              ),
+                              AdminUsersScreen(controller: widget.controller),
+                              AdminCampusesScreen(
+                                controller: widget.controller,
+                              ),
+                              ProfileScreen(
+                                controller: widget.controller,
+                                onBackToLanding: widget.onBackToLanding,
+                                onUpdateName: widget.onUpdateProfileName,
+                                onLogout: widget.onLogout,
+                              ),
+                              SettingsScreen(
+                                themeMode: widget.themeMode,
+                                onThemeModeChanged: widget.onThemeModeChanged,
+                                serverAddressLabel: widget.serverAddressLabel,
+                                controller: widget.controller,
+                              ),
+                            ],
                     ))
             : (widget.controller.isUnauthorized
                   ? Center(
@@ -454,6 +663,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                           themeMode: widget.themeMode,
                           onThemeModeChanged: widget.onThemeModeChanged,
                           serverAddressLabel: widget.serverAddressLabel,
+                          controller: widget.controller,
                         ),
                       ],
                     ));
@@ -471,7 +681,8 @@ class _CampusFixShellState extends State<CampusFixShell> {
                       items: items,
                       currentIndex: currentIndex,
                       role: widget.controller.role,
-                      isVerifiedAdmin: isVerifiedAdmin,
+                      isVerifiedAdmin: isOperationsStaff,
+                      isTechnician: isTechnician && !isVerifiedAdmin,
                       isSuperAdmin: isSuperAdmin,
                       isLoggingOut: _isLoggingOut,
                       onSelect: _selectIndex,
@@ -488,6 +699,11 @@ class _CampusFixShellState extends State<CampusFixShell> {
                             isLoading: widget.controller.isLoading,
                             isLoggingOut: _isLoggingOut,
                             isDark: isDark,
+                            isRealtimeConnected:
+                                widget.controller.isRealtimeConnected,
+                            liveEventCount:
+                                widget.controller.recentRealtimeEvents.length,
+                            onOpenLiveFeed: _showLiveFeedSheet,
                             onRefresh: () => widget.controller.loadIssues(),
                             onToggleTheme: _toggleLightDark,
                             onQuickReport: isAdmin
@@ -534,7 +750,9 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ),
                         child: Text(
                           isAdmin
-                              ? (isSuperAdmin ? 'SuperAdmin' : 'Admin')
+                              ? (isSuperAdmin
+                                    ? 'SuperAdmin'
+                                    : (isTechnician ? 'Technician' : 'Admin'))
                               : 'Student',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
@@ -545,6 +763,24 @@ class _CampusFixShellState extends State<CampusFixShell> {
                   ],
                 ),
                 actions: [
+                  IconButton(
+                    tooltip: widget.controller.isRealtimeConnected
+                        ? 'Live updates connected'
+                        : 'Live notifications',
+                    onPressed: _showLiveFeedSheet,
+                    icon: Badge(
+                      isLabelVisible:
+                          widget.controller.recentRealtimeEvents.isNotEmpty,
+                      label: Text(
+                        '${widget.controller.recentRealtimeEvents.length}',
+                      ),
+                      child: Icon(
+                        widget.controller.isRealtimeConnected
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_none_rounded,
+                      ),
+                    ),
+                  ),
                   IconButton(
                     tooltip: isDark
                         ? 'Switch to light mode'
@@ -581,7 +817,8 @@ class _CampusFixShellState extends State<CampusFixShell> {
                     items: items,
                     currentIndex: currentIndex,
                     role: widget.controller.role,
-                    isVerifiedAdmin: isVerifiedAdmin,
+                    isVerifiedAdmin: isOperationsStaff,
+                    isTechnician: isTechnician && !isVerifiedAdmin,
                     isSuperAdmin: isSuperAdmin,
                     isLoggingOut: _isLoggingOut,
                     onSelect: (idx) {
@@ -643,6 +880,7 @@ class _Sidebar extends StatelessWidget {
     required this.currentIndex,
     required this.role,
     required this.isVerifiedAdmin,
+    this.isTechnician = false,
     required this.isSuperAdmin,
     required this.isLoggingOut,
     required this.onSelect,
@@ -654,6 +892,7 @@ class _Sidebar extends StatelessWidget {
   final int currentIndex;
   final AppRole role;
   final bool isVerifiedAdmin;
+  final bool isTechnician;
   final bool isSuperAdmin;
   final bool isLoggingOut;
   final ValueChanged<int> onSelect;
@@ -673,6 +912,7 @@ class _Sidebar extends StatelessWidget {
             currentIndex: currentIndex,
             role: role,
             isVerifiedAdmin: isVerifiedAdmin,
+            isTechnician: isTechnician,
             isSuperAdmin: isSuperAdmin,
             isLoggingOut: isLoggingOut,
             onSelect: onSelect,
@@ -691,6 +931,7 @@ class _SidebarContent extends StatelessWidget {
     required this.currentIndex,
     required this.role,
     required this.isVerifiedAdmin,
+    this.isTechnician = false,
     required this.isSuperAdmin,
     required this.isLoggingOut,
     required this.onSelect,
@@ -702,6 +943,7 @@ class _SidebarContent extends StatelessWidget {
   final int currentIndex;
   final AppRole role;
   final bool isVerifiedAdmin;
+  final bool isTechnician;
   final bool isSuperAdmin;
   final bool isLoggingOut;
   final ValueChanged<int> onSelect;
@@ -741,7 +983,9 @@ class _SidebarContent extends StatelessWidget {
                   isAdminMode
                       ? (isSuperAdmin
                             ? Icons.workspace_premium_rounded
-                            : Icons.admin_panel_settings_rounded)
+                            : (isTechnician
+                                  ? Icons.engineering_rounded
+                                  : Icons.admin_panel_settings_rounded))
                       : Icons.school_rounded,
                   size: 18,
                   color: isAdminMode ? scheme.secondary : scheme.primary,
@@ -752,7 +996,9 @@ class _SidebarContent extends StatelessWidget {
                     isAdminMode
                         ? (isSuperAdmin
                               ? 'SuperAdmin Portal'
-                              : 'Administrator Portal')
+                              : (isTechnician
+                                    ? 'Technician Portal'
+                                    : 'Administrator Portal'))
                         : 'Student Portal',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: isAdminMode ? scheme.secondary : scheme.primary,
@@ -903,6 +1149,9 @@ class _DesktopTopBar extends StatelessWidget {
     required this.isLoading,
     required this.isLoggingOut,
     required this.isDark,
+    required this.isRealtimeConnected,
+    required this.liveEventCount,
+    required this.onOpenLiveFeed,
     required this.onRefresh,
     required this.onToggleTheme,
     this.onQuickReport,
@@ -914,6 +1163,9 @@ class _DesktopTopBar extends StatelessWidget {
   final bool isLoading;
   final bool isLoggingOut;
   final bool isDark;
+  final bool isRealtimeConnected;
+  final int liveEventCount;
+  final VoidCallback onOpenLiveFeed;
   final VoidCallback onRefresh;
   final VoidCallback onToggleTheme;
   final VoidCallback? onQuickReport;
@@ -942,6 +1194,22 @@ class _DesktopTopBar extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('desktop-live-feed-button'),
+            tooltip: isRealtimeConnected
+                ? 'Live updates connected'
+                : 'Live updates feed',
+            onPressed: onOpenLiveFeed,
+            icon: Badge(
+              isLabelVisible: liveEventCount > 0,
+              label: Text('$liveEventCount'),
+              child: Icon(
+                isRealtimeConnected
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_rounded,
+              ),
             ),
           ),
           IconButton(

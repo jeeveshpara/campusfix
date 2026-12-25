@@ -6,6 +6,7 @@ import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/category_chip.dart';
+import '../../core/widgets/issue_attachments_card.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../core/widgets/status_stepper.dart';
 import '../../state/campus_issue_controller.dart';
@@ -104,8 +105,47 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                         final detailsColumn = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _IssueOverviewCard(issue: issue),
+                            _IssueOverviewCard(
+                              issue: issue,
+                              departmentName: detail?.departmentName,
+                              hasUpvoted: detail?.hasUserUpvoted ?? false,
+                              onToggleUpvote:
+                                  widget.controller != null && issue.id != null
+                                  ? () async {
+                                      await widget.controller!.toggleUpvote(
+                                        issue.id!,
+                                      );
+                                      _retry();
+                                    }
+                                  : null,
+                            ),
+                            if (!isAdmin &&
+                                widget.controller != null &&
+                                issue.id != null &&
+                                issue.status == IssueConstants.statusResolved &&
+                                widget.controller!.currentProfile?.authUserId ==
+                                    issue.studentId) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              _StudentResolutionFeedbackCard(
+                                issue: issue,
+                                controller: widget.controller!,
+                                onUpdated: _retry,
+                              ),
+                            ],
                             const SizedBox(height: AppSpacing.md),
+                            if (widget.controller != null) ...[
+                              IssueAttachmentsCard(
+                                issue: issue,
+                                attachments:
+                                    detail?.attachments ??
+                                    const <IssueAttachment>[],
+                                controller: widget.controller!,
+                                isAdminWorkspace: isAdmin,
+                                isLoading: isLoadingHistory,
+                                onChanged: _retry,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
                             _IssueProgressCard(
                               issue: issue,
                               history: history,
@@ -127,6 +167,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                               issue: issue,
                               studentName: detail?.studentName,
                               assignedAdminName: detail?.assignedAdminName,
+                              departmentName: detail?.departmentName,
                             ),
                             if (issue.resolutionRemarks != null &&
                                 issue.resolutionRemarks!.trim().isNotEmpty) ...[
@@ -165,7 +206,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                             ],
                             if (isAdmin &&
                                 widget.controller != null &&
-                                widget.controller!.isVerifiedAdmin) ...[
+                                widget.controller!.isOperationsStaff) ...[
                               const SizedBox(height: AppSpacing.md),
                               _AdminResolutionCard(
                                 issue: issue,
@@ -210,13 +251,23 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
 }
 
 class _IssueOverviewCard extends StatelessWidget {
-  const _IssueOverviewCard({required this.issue});
+  const _IssueOverviewCard({
+    required this.issue,
+    this.departmentName,
+    this.hasUpvoted = false,
+    this.onToggleUpvote,
+  });
 
   final CampusIssue issue;
+  final String? departmentName;
+  final bool hasUpvoted;
+  final Future<void> Function()? onToggleUpvote;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final slaLabel = IssueConstants.slaStatusLabel(issue);
 
     return Card(
       child: Padding(
@@ -231,6 +282,38 @@ class _IssueOverviewCard extends StatelessWidget {
               children: [
                 CategoryChip(category: issue.category),
                 StatusBadge(status: issue.status),
+                if (issue.priority != null)
+                  Chip(
+                    avatar: Icon(
+                      IssueConstants.priorityIcon(issue.priority!),
+                      size: 16,
+                      color: IssueConstants.priorityColor(
+                        issue.priority!,
+                        theme.brightness,
+                      ),
+                    ),
+                    label: Text('${issue.priority!} Priority'),
+                  ),
+                if (departmentName != null && departmentName!.isNotEmpty)
+                  Chip(
+                    avatar: const Icon(Icons.apartment_rounded, size: 16),
+                    label: Text(departmentName!),
+                  ),
+                if (slaLabel != null)
+                  Chip(
+                    backgroundColor: issue.slaBreached == true
+                        ? scheme.errorContainer
+                        : scheme.surfaceContainerHigh,
+                    label: Text(
+                      slaLabel,
+                      style: TextStyle(
+                        color: issue.slaBreached == true
+                            ? scheme.onErrorContainer
+                            : scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -242,9 +325,254 @@ class _IssueOverviewCard extends StatelessWidget {
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.92),
               ),
             ),
+            if (onToggleUpvote != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                onPressed: onToggleUpvote,
+                icon: Icon(
+                  hasUpvoted
+                      ? Icons.thumb_up_alt_rounded
+                      : Icons.thumb_up_outlined,
+                  size: 16,
+                ),
+                label: Text('Me Too (${issue.upvoteCount ?? 0})'),
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StudentResolutionFeedbackCard extends StatefulWidget {
+  const _StudentResolutionFeedbackCard({
+    required this.issue,
+    required this.controller,
+    required this.onUpdated,
+  });
+
+  final CampusIssue issue;
+  final CampusIssueController controller;
+  final VoidCallback onUpdated;
+
+  @override
+  State<_StudentResolutionFeedbackCard> createState() =>
+      _StudentResolutionFeedbackCardState();
+}
+
+class _StudentResolutionFeedbackCardState
+    extends State<_StudentResolutionFeedbackCard> {
+  late int _rating;
+  final _commentController = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rating = widget.issue.satisfactionRating ?? 5;
+    _commentController.text = widget.issue.feedbackComment ?? '';
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitRating() async {
+    final id = widget.issue.id;
+    if (id == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.controller.submitSatisfactionRating(
+        id,
+        _rating,
+        comment: _commentController.text.trim(),
+      );
+      if (!mounted) return;
+      widget.onUpdated();
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Thank you for rating the resolution.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text(widget.controller.friendlyErrorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reopenComplaint() async {
+    final id = widget.issue.id;
+    if (id == null || _busy) return;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _ReopenComplaintDialog(issueId: id),
+    );
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await widget.controller.reopenIssue(id, reason.trim());
+      if (!mounted) return;
+      widget.onUpdated();
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Complaint #$id reopened for review.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text(widget.controller.friendlyErrorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final canReopen = IssueConstants.canStudentReopen(widget.issue);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Resolution Feedback & Reopen',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Rate your resolution experience (1–5 stars) or reopen within 7 days if the problem persists.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                for (var star = 1; star <= 5; star++)
+                  IconButton(
+                    tooltip: '$star star${star == 1 ? '' : 's'}',
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _rating = star),
+                    icon: Icon(
+                      star <= _rating
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: star <= _rating
+                          ? const Color(0xFFF59E0B)
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                Text('$_rating/5', style: theme.textTheme.labelLarge),
+              ],
+            ),
+            TextField(
+              controller: _commentController,
+              enabled: !_busy,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Optional feedback comment',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _busy ? null : _submitRating,
+                  icon: const Icon(Icons.rate_review_outlined, size: 18),
+                  label: Text(
+                    widget.issue.satisfactionRating != null
+                        ? 'Update Rating'
+                        : 'Submit Rating',
+                  ),
+                ),
+                if (canReopen)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _reopenComplaint,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Reopen Issue (7-day window)'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReopenComplaintDialog extends StatefulWidget {
+  const _ReopenComplaintDialog({required this.issueId});
+
+  final int issueId;
+
+  @override
+  State<_ReopenComplaintDialog> createState() => _ReopenComplaintDialogState();
+}
+
+class _ReopenComplaintDialogState extends State<_ReopenComplaintDialog> {
+  final _reasonController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Reopen Complaint #${widget.issueId}'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _reasonController,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Reason for reopening *',
+            hintText: 'Explain why this issue still needs attention...',
+          ),
+          validator: (value) {
+            if (value == null || value.trim().length < 4) {
+              return 'Please explain why the issue should be reopened.';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(_reasonController.text.trim());
+            }
+          },
+          child: const Text('Reopen Issue'),
+        ),
+      ],
     );
   }
 }
@@ -470,11 +798,13 @@ class _IssueMetadataCard extends StatelessWidget {
     required this.issue,
     this.studentName,
     this.assignedAdminName,
+    this.departmentName,
   });
 
   final CampusIssue issue;
   final String? studentName;
   final String? assignedAdminName;
+  final String? departmentName;
 
   @override
   Widget build(BuildContext context) {
@@ -535,13 +865,30 @@ class _IssueMetadataCard extends StatelessWidget {
                 value: studentName!,
               ),
             ],
+            if (departmentName != null &&
+                departmentName!.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _MetadataRow(
+                icon: Icons.apartment_rounded,
+                label: 'Department Queue',
+                value: departmentName!,
+              ),
+            ],
             if (assignedAdminName != null &&
                 assignedAdminName!.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
               _MetadataRow(
                 icon: Icons.assignment_ind_outlined,
-                label: 'Assigned Admin',
+                label: 'Assigned Staff',
                 value: assignedAdminName!,
+              ),
+            ],
+            if (issue.resolutionDueAt != null) ...[
+              const SizedBox(height: 12),
+              _MetadataRow(
+                icon: Icons.timer_outlined,
+                label: 'SLA Target Resolution',
+                value: IssueConstants.formatTimestamp(issue.resolutionDueAt!),
               ),
             ],
           ],

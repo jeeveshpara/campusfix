@@ -1,0 +1,23 @@
+class: RoleAuditLog
+table: role_audit_log
+fields:
+  organizationId: int?
+  organization: Organization?, relation(field=organizationId, onDelete=SetNull)
+  actorUserId: UuidValue?
+  actor: module:serverpod_auth_core:AuthUser?, relation(field=actorUserId, onDelete=SetNull)
+  actorDisplayName: String
+  targetUserId: UuidValue?
+  target: module:serverpod_auth_core:AuthUser?, relation(field=targetUserId, onDelete=SetNull)
+  targetDisplayName: String
+  action: String
+  previousValue: String?
+  newValue: String?
+  reason: String?
+  createdAt: DateTime
+indexes:
+  role_audit_log_created_idx:
+    fields: createdAt
+  role_audit_log_target_idx:
+    fields: targetUserId
+  role_audit_log_org_idx:
+    fields: organizationId

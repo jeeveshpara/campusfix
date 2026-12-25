@@ -16,6 +16,8 @@ import 'features/auth/forgot_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/home/campus_fix_home_page.dart';
+import 'features/home/college_register_screen.dart';
+import 'features/home/colleges_directory_screen.dart';
 import 'features/shell/campus_fix_shell.dart';
 import 'state/campus_issue_controller.dart';
 
@@ -33,6 +35,8 @@ enum _LandingRoute {
   register,
   forgotPassword,
   adminLogin,
+  collegesDirectory,
+  collegeRegister,
 }
 
 class MyApp extends StatefulWidget {
@@ -60,6 +64,7 @@ class _MyAppState extends State<MyApp> {
   late final CampusAuthGateway _authGateway;
   late bool _showLanding;
   late _LandingRoute _landingRoute;
+  String? _campusSlug;
   int _initialStudentIndex = 0;
   ThemeMode _themeMode = ThemeMode.system;
 
@@ -69,22 +74,43 @@ class _MyAppState extends State<MyApp> {
     _controller = CampusIssueController(gateway: widget.gateway);
     _authGateway = widget.authGateway ?? ServerpodAuthGateway();
     final rawPath = widget.initialRoutePath ?? (kIsWeb ? Uri.base.path : '');
-    final initialPath = rawPath.replaceAll('/', '').toLowerCase();
+    final segments = rawPath
+        .split('/')
+        .map((s) => s.trim().toLowerCase())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    var routeSegment = segments.join('/');
+    if (segments.length >= 2 && segments.first == 'c') {
+      _campusSlug = segments[1];
+      routeSegment = segments.length >= 3 ? segments[2] : '';
+    }
+
     if (widget.initialAdminPortal == true ||
-        (widget.initialAdminPortal == null && initialPath == 'admin')) {
+        (widget.initialAdminPortal == null && routeSegment == 'admin')) {
       _landingRoute = _LandingRoute.adminLogin;
-    } else if (widget.initialAdminPortal == null && initialPath == 'login') {
+    } else if (widget.initialAdminPortal == null &&
+        routeSegment == 'colleges') {
+      _landingRoute = _LandingRoute.collegesDirectory;
+    } else if (widget.initialAdminPortal == null &&
+        routeSegment == 'college/register') {
+      _landingRoute = _LandingRoute.collegeRegister;
+    } else if (widget.initialAdminPortal == null && routeSegment == 'login') {
       _landingRoute = _LandingRoute.studentLogin;
     } else if (widget.initialAdminPortal == null &&
-        (initialPath == 'register' || initialPath == 'create-account')) {
+        (routeSegment == 'register' || routeSegment == 'create-account')) {
       _landingRoute = _LandingRoute.register;
     } else if (widget.initialAdminPortal == null &&
-        initialPath == 'forgot-password') {
+        routeSegment == 'forgot-password') {
       _landingRoute = _LandingRoute.forgotPassword;
     } else {
       _landingRoute = _LandingRoute.home;
     }
-    _showLanding = !widget.skipLanding && !_authGateway.isAuthenticated;
+    final forcePublicDirectory =
+        _landingRoute == _LandingRoute.collegesDirectory ||
+        _landingRoute == _LandingRoute.collegeRegister;
+    _showLanding =
+        forcePublicDirectory ||
+        (!widget.skipLanding && !_authGateway.isAuthenticated);
     if (!_showLanding && _authGateway.isAuthenticated) {
       _syncRoleAfterSessionRestore();
     } else if (_showLanding && _landingRoute != _LandingRoute.home) {
@@ -96,13 +122,26 @@ class _MyAppState extends State<MyApp> {
   }
 
   String _pathForLandingRoute(_LandingRoute route) {
-    return switch (route) {
+    if (route == _LandingRoute.collegesDirectory) return '/colleges';
+    if (route == _LandingRoute.collegeRegister) return '/college/register';
+    final base = switch (route) {
       _LandingRoute.home => '/',
       _LandingRoute.studentLogin => '/login',
       _LandingRoute.register => '/register',
       _LandingRoute.forgotPassword => '/forgot-password',
       _LandingRoute.adminLogin => '/admin',
+      _LandingRoute.collegesDirectory => '/colleges',
+      _LandingRoute.collegeRegister => '/college/register',
     };
+    final slug = _campusSlug;
+    if (slug == null || slug.isEmpty) return base;
+    return base == '/' ? '/c/$slug' : '/c/$slug$base';
+  }
+
+  void _openCampusFromDirectory(String slug, _LandingRoute route) {
+    final normalized = slug.trim().toLowerCase();
+    _campusSlug = normalized.isEmpty ? null : normalized;
+    _setLandingRoute(route);
   }
 
   void _updateWebUrl(String path, {bool replace = false}) {
@@ -231,6 +270,7 @@ class _MyAppState extends State<MyApp> {
               ),
               _LandingRoute.register => RegisterScreen(
                 authGateway: _authGateway,
+                initialCampusSlug: _campusSlug,
                 onAuthenticated: () => _handleAuthenticated(AppRole.student),
                 onSwitchToSignIn: () =>
                     _setLandingRoute(_LandingRoute.studentLogin),
@@ -242,6 +282,23 @@ class _MyAppState extends State<MyApp> {
                     _setLandingRoute(_LandingRoute.studentLogin),
                 onBackToHome: _backToHomeFromAuth,
               ),
+              _LandingRoute.collegesDirectory => CollegesDirectoryScreen(
+                authGateway: _authGateway,
+                onOpenCollegeRegister: () =>
+                    _setLandingRoute(_LandingRoute.collegeRegister),
+                onOpenCampusPortal: (slug) =>
+                    _openCampusFromDirectory(slug, _LandingRoute.studentLogin),
+                onOpenCampusStudentRegister: (slug) =>
+                    _openCampusFromDirectory(slug, _LandingRoute.register),
+                onBackToHome: _backToHomeFromAuth,
+              ),
+              _LandingRoute.collegeRegister => CollegeRegisterScreen(
+                authGateway: _authGateway,
+                onCollegeProvisioned: () => _handleAuthenticated(AppRole.admin),
+                onOpenCollegesDirectory: () =>
+                    _setLandingRoute(_LandingRoute.collegesDirectory),
+                onBackToHome: _backToHomeFromAuth,
+              ),
               _LandingRoute.home => CampusFixHomePage(
                 authGateway: _authGateway,
                 isAuthenticated: _authGateway.isAuthenticated,
@@ -250,6 +307,10 @@ class _MyAppState extends State<MyApp> {
                 onEnterWorkspace: (role) => _enterWorkspace(role),
                 onOpenSubmitIssue: () =>
                     _enterWorkspace(AppRole.student, studentIndex: 1),
+                onOpenCollegesDirectory: () =>
+                    _setLandingRoute(_LandingRoute.collegesDirectory),
+                onOpenCollegeRegister: () =>
+                    _setLandingRoute(_LandingRoute.collegeRegister),
                 onLogout: () => _handleLogout(),
                 onToggleTheme: _toggleThemeQuick,
                 isDark: isDark,

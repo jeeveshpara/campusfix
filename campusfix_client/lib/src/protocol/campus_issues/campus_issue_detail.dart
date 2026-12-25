@@ -14,6 +14,7 @@ import 'package:campusfix_client/src/protocol/protocol.dart' as _iwem53fa;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import '../campus_issues/campus_issue.dart' as _iyu5dlgq;
 import '../campus_issues/complaint_status_history.dart' as _iutmmgcl;
+import '../campus_issues/issue_attachment.dart' as _i1awbgxa;
 
 abstract class CampusIssueDetail
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
@@ -22,6 +23,9 @@ abstract class CampusIssueDetail
     required this.history,
     this.studentName,
     this.assignedAdminName,
+    this.departmentName,
+    this.hasUserUpvoted,
+    this.attachments,
   });
 
   factory CampusIssueDetail({
@@ -29,6 +33,9 @@ abstract class CampusIssueDetail
     required List<_iutmmgcl.ComplaintStatusHistory> history,
     String? studentName,
     String? assignedAdminName,
+    String? departmentName,
+    bool? hasUserUpvoted,
+    List<_i1awbgxa.IssueAttachment>? attachments,
   }) = _CampusIssueDetailImpl;
 
   factory CampusIssueDetail.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +49,17 @@ abstract class CampusIssueDetail
           ),
       studentName: jsonSerialization['studentName'] as String?,
       assignedAdminName: jsonSerialization['assignedAdminName'] as String?,
+      departmentName: jsonSerialization['departmentName'] as String?,
+      hasUserUpvoted: jsonSerialization['hasUserUpvoted'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(
+              jsonSerialization['hasUserUpvoted'],
+            ),
+      attachments: jsonSerialization['attachments'] == null
+          ? null
+          : _iwem53fa.Protocol().deserialize<List<_i1awbgxa.IssueAttachment>>(
+              jsonSerialization['attachments'],
+            ),
     );
   }
 
@@ -53,6 +71,12 @@ abstract class CampusIssueDetail
 
   String? assignedAdminName;
 
+  String? departmentName;
+
+  bool? hasUserUpvoted;
+
+  List<_i1awbgxa.IssueAttachment>? attachments;
+
   /// Returns a shallow copy of this [CampusIssueDetail]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -61,6 +85,10 @@ abstract class CampusIssueDetail
     List<_iutmmgcl.ComplaintStatusHistory>? history,
     String? studentName,
     String? assignedAdminName,
+    String? departmentName,
+    bool? hasUserUpvoted,
+    List<_i1awbgxa.IssueAttachment>? attachments =
+        const _isc.$UndefinedList<_i1awbgxa.IssueAttachment>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -70,6 +98,10 @@ abstract class CampusIssueDetail
       'history': history.toJson(valueToJson: (v) => v.toJson()),
       if (studentName != null) 'studentName': studentName,
       if (assignedAdminName != null) 'assignedAdminName': assignedAdminName,
+      if (departmentName != null) 'departmentName': departmentName,
+      if (hasUserUpvoted != null) 'hasUserUpvoted': hasUserUpvoted,
+      if (attachments != null)
+        'attachments': attachments?.toJson(valueToJson: (v) => v.toJson()),
     };
   }
 
@@ -81,6 +113,12 @@ abstract class CampusIssueDetail
       'history': history.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (studentName != null) 'studentName': studentName,
       if (assignedAdminName != null) 'assignedAdminName': assignedAdminName,
+      if (departmentName != null) 'departmentName': departmentName,
+      if (hasUserUpvoted != null) 'hasUserUpvoted': hasUserUpvoted,
+      if (attachments != null)
+        'attachments': attachments?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
     };
   }
 
@@ -98,11 +136,17 @@ class _CampusIssueDetailImpl extends CampusIssueDetail {
     required List<_iutmmgcl.ComplaintStatusHistory> history,
     String? studentName,
     String? assignedAdminName,
+    String? departmentName,
+    bool? hasUserUpvoted,
+    List<_i1awbgxa.IssueAttachment>? attachments,
   }) : super._(
          issue: issue,
          history: history,
          studentName: studentName,
          assignedAdminName: assignedAdminName,
+         departmentName: departmentName,
+         hasUserUpvoted: hasUserUpvoted,
+         attachments: attachments,
        );
 
   /// Returns a shallow copy of this [CampusIssueDetail]
@@ -114,6 +158,10 @@ class _CampusIssueDetailImpl extends CampusIssueDetail {
     List<_iutmmgcl.ComplaintStatusHistory>? history,
     Object? studentName = _Undefined,
     Object? assignedAdminName = _Undefined,
+    Object? departmentName = _Undefined,
+    Object? hasUserUpvoted = _Undefined,
+    List<_i1awbgxa.IssueAttachment>? attachments =
+        const _isc.$UndefinedList<_i1awbgxa.IssueAttachment>(),
   }) {
     return CampusIssueDetail(
       issue: issue ?? this.issue.copyWith(),
@@ -122,6 +170,15 @@ class _CampusIssueDetailImpl extends CampusIssueDetail {
       assignedAdminName: assignedAdminName is String?
           ? assignedAdminName
           : this.assignedAdminName,
+      departmentName: departmentName is String?
+          ? departmentName
+          : this.departmentName,
+      hasUserUpvoted: hasUserUpvoted is bool?
+          ? hasUserUpvoted
+          : this.hasUserUpvoted,
+      attachments: attachments is _isc.UndefinedSentinel
+          ? this.attachments?.map((e0) => e0.copyWith()).toList()
+          : attachments,
     );
   }
 }

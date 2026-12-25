@@ -1,0 +1,10 @@
+class: TenantPublicConfig
+fields:
+  organizationId: int
+  name: String
+  slug: String
+  allowedEmailDomains: List<String>
+  requireDomainMatch: bool
+  categories: List<String>
+  buildings: List<String>
+  primaryColorHex: String?

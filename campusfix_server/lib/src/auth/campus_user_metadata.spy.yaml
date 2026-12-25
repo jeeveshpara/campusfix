@@ -1,0 +1,14 @@
+class: CampusUserMetadata
+table: campus_user_metadata
+fields:
+  authUserId: UuidValue
+  authUser: module:serverpod_auth_core:AuthUser?, relation(field=authUserId, onDelete=Cascade)
+  departmentId: int?
+  department: CampusDepartment?, relation(field=departmentId, onDelete=SetNull)
+  updatedAt: DateTime
+indexes:
+  campus_user_metadata_auth_user_idx:
+    fields: authUserId
+    unique: true
+  campus_user_metadata_dept_idx:
+    fields: departmentId

@@ -19,12 +19,14 @@ class RegisterScreen extends StatefulWidget {
     required this.onAuthenticated,
     this.onSwitchToSignIn,
     this.onBackToHome,
+    this.initialCampusSlug,
   });
 
   final CampusAuthGateway authGateway;
   final Future<void> Function() onAuthenticated;
   final VoidCallback? onSwitchToSignIn;
   final VoidCallback? onBackToHome;
+  final String? initialCampusSlug;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -44,6 +46,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
   UuidValue? _accountRequestId;
   String? _errorMessage;
   String? _infoMessage;
+  List<TenantPublicConfig> _campuses = const [];
+  TenantPublicConfig? _selectedCampus;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCampuses();
+  }
+
+  Future<void> _loadCampuses() async {
+    try {
+      final list = await widget.authGateway.listActiveCampuses();
+      if (!mounted || list.isEmpty) return;
+      final preferredSlug = widget.initialCampusSlug?.trim().toLowerCase();
+      final matched = preferredSlug != null && preferredSlug.isNotEmpty
+          ? list.where((c) => c.slug.toLowerCase() == preferredSlug).firstOrNull
+          : list.first;
+      setState(() {
+        _campuses = list;
+        _selectedCampus = matched ?? list.first;
+      });
+    } catch (_) {
+      // Offline / test fallback: standard email registration still works cleanly.
+    }
+  }
 
   @override
   void dispose() {
@@ -67,6 +94,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final email = _emailController.text.trim();
       final requestId = await widget.authGateway.startRegistration(
         email: email,
+        campusSlug: _selectedCampus?.slug ?? widget.initialCampusSlug,
       );
       if (!mounted) return;
       setState(() {
@@ -133,6 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final email = _emailController.text.trim();
       final requestId = await widget.authGateway.startRegistration(
         email: email,
+        campusSlug: _selectedCampus?.slug ?? widget.initialCampusSlug,
       );
       if (!mounted) return;
       setState(() {
@@ -247,6 +276,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_campuses.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          key: const ValueKey('register-campus-dropdown'),
+                          initialValue: _selectedCampus?.slug,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Campus Workspace',
+                            prefixIcon: Icon(Icons.apartment_rounded),
+                          ),
+                          items: [
+                            for (final campus in _campuses)
+                              DropdownMenuItem<String>(
+                                value: campus.slug,
+                                child: Text(
+                                  campus.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: _isSubmitting
+                              ? null
+                              : (slug) {
+                                  if (slug == null) return;
+                                  setState(() {
+                                    _selectedCampus = _campuses.firstWhere(
+                                      (c) => c.slug == slug,
+                                    );
+                                  });
+                                },
+                        ),
+                        if (_selectedCampus != null &&
+                            _selectedCampus!.requireDomainMatch &&
+                            _selectedCampus!
+                                .allowedEmailDomains
+                                .isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Requires campus email: ${_selectedCampus!.allowedEmailDomains.map((d) => '@$d').join(', ')}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       TextFormField(
                         controller: _nameController,
                         enabled: !_isSubmitting,
@@ -281,6 +356,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               !v.contains('@') ||
                               !v.contains('.')) {
                             return 'Please enter a valid campus email.';
+                          }
+                          final campus = _selectedCampus;
+                          if (campus != null &&
+                              campus.requireDomainMatch &&
+                              campus.allowedEmailDomains.isNotEmpty) {
+                            final domain = v
+                                .substring(v.lastIndexOf('@') + 1)
+                                .toLowerCase();
+                            if (!campus.allowedEmailDomains.contains(domain)) {
+                              return 'Use your ${campus.name} email (${campus.allowedEmailDomains.map((d) => '@$d').join(', ')}).';
+                            }
                           }
                           return null;
                         },

@@ -1,0 +1,8 @@
+class: CampusIssueEvent
+fields:
+  eventType: String
+  issue: CampusIssue
+  summary: String
+  actorUserId: UuidValue?
+  actorDisplayName: String?
+  timestamp: DateTime

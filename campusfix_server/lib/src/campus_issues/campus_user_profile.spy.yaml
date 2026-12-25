@@ -6,3 +6,8 @@ fields:
   role: String
   createdAt: DateTime
   isBlocked: bool
+  departmentId: int?
+  departmentName: String?
+  organizationId: int?
+  organizationName: String?
+  organizationSlug: String?

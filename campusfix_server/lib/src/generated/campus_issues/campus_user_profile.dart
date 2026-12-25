@@ -21,6 +21,11 @@ abstract class CampusUserProfile
     required this.role,
     required this.createdAt,
     required this.isBlocked,
+    this.departmentId,
+    this.departmentName,
+    this.organizationId,
+    this.organizationName,
+    this.organizationSlug,
   });
 
   factory CampusUserProfile({
@@ -30,6 +35,11 @@ abstract class CampusUserProfile
     required String role,
     required DateTime createdAt,
     required bool isBlocked,
+    int? departmentId,
+    String? departmentName,
+    int? organizationId,
+    String? organizationName,
+    String? organizationSlug,
   }) = _CampusUserProfileImpl;
 
   factory CampusUserProfile.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -44,6 +54,11 @@ abstract class CampusUserProfile
         jsonSerialization['createdAt'],
       ),
       isBlocked: _is.BoolJsonExtension.fromJson(jsonSerialization['isBlocked']),
+      departmentId: jsonSerialization['departmentId'] as int?,
+      departmentName: jsonSerialization['departmentName'] as String?,
+      organizationId: jsonSerialization['organizationId'] as int?,
+      organizationName: jsonSerialization['organizationName'] as String?,
+      organizationSlug: jsonSerialization['organizationSlug'] as String?,
     );
   }
 
@@ -59,6 +74,16 @@ abstract class CampusUserProfile
 
   bool isBlocked;
 
+  int? departmentId;
+
+  String? departmentName;
+
+  int? organizationId;
+
+  String? organizationName;
+
+  String? organizationSlug;
+
   /// Returns a shallow copy of this [CampusUserProfile]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -69,6 +94,11 @@ abstract class CampusUserProfile
     String? role,
     DateTime? createdAt,
     bool? isBlocked,
+    int? departmentId,
+    String? departmentName,
+    int? organizationId,
+    String? organizationName,
+    String? organizationSlug,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -80,6 +110,11 @@ abstract class CampusUserProfile
       'role': role,
       'createdAt': createdAt.toJson(),
       'isBlocked': isBlocked,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (departmentName != null) 'departmentName': departmentName,
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organizationName != null) 'organizationName': organizationName,
+      if (organizationSlug != null) 'organizationSlug': organizationSlug,
     };
   }
 
@@ -93,6 +128,11 @@ abstract class CampusUserProfile
       'role': role,
       'createdAt': createdAt.toJson(),
       'isBlocked': isBlocked,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (departmentName != null) 'departmentName': departmentName,
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organizationName != null) 'organizationName': organizationName,
+      if (organizationSlug != null) 'organizationSlug': organizationSlug,
     };
   }
 
@@ -112,6 +152,11 @@ class _CampusUserProfileImpl extends CampusUserProfile {
     required String role,
     required DateTime createdAt,
     required bool isBlocked,
+    int? departmentId,
+    String? departmentName,
+    int? organizationId,
+    String? organizationName,
+    String? organizationSlug,
   }) : super._(
          authUserId: authUserId,
          fullName: fullName,
@@ -119,6 +164,11 @@ class _CampusUserProfileImpl extends CampusUserProfile {
          role: role,
          createdAt: createdAt,
          isBlocked: isBlocked,
+         departmentId: departmentId,
+         departmentName: departmentName,
+         organizationId: organizationId,
+         organizationName: organizationName,
+         organizationSlug: organizationSlug,
        );
 
   /// Returns a shallow copy of this [CampusUserProfile]
@@ -132,6 +182,11 @@ class _CampusUserProfileImpl extends CampusUserProfile {
     String? role,
     DateTime? createdAt,
     bool? isBlocked,
+    Object? departmentId = _Undefined,
+    Object? departmentName = _Undefined,
+    Object? organizationId = _Undefined,
+    Object? organizationName = _Undefined,
+    Object? organizationSlug = _Undefined,
   }) {
     return CampusUserProfile(
       authUserId: authUserId ?? this.authUserId,
@@ -140,6 +195,19 @@ class _CampusUserProfileImpl extends CampusUserProfile {
       role: role ?? this.role,
       createdAt: createdAt ?? this.createdAt,
       isBlocked: isBlocked ?? this.isBlocked,
+      departmentId: departmentId is int? ? departmentId : this.departmentId,
+      departmentName: departmentName is String?
+          ? departmentName
+          : this.departmentName,
+      organizationId: organizationId is int?
+          ? organizationId
+          : this.organizationId,
+      organizationName: organizationName is String?
+          ? organizationName
+          : this.organizationName,
+      organizationSlug: organizationSlug is String?
+          ? organizationSlug
+          : this.organizationSlug,
     );
   }
 }

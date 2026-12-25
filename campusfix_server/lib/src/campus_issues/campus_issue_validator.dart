@@ -102,6 +102,37 @@ abstract final class CampusIssueValidator {
     return value;
   }
 
+  static String requireValidPriority(String raw) {
+    final normalized = raw.trim();
+    for (final candidate in CampusIssueConstants.allowedPriorities) {
+      if (candidate.toLowerCase() == normalized.toLowerCase()) {
+        return candidate;
+      }
+    }
+    throw CampusIssueException(
+      code: 'validation_error',
+      message:
+          'Invalid priority. Allowed values: ${CampusIssueConstants.allowedPriorities.join(', ')}.',
+    );
+  }
+
+  static String? optionalValidPriority(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    return requireValidPriority(raw);
+  }
+
+  static int requireValidSatisfactionRating(int rating) {
+    if (rating < CampusIssueConstants.minSatisfactionRating ||
+        rating > CampusIssueConstants.maxSatisfactionRating) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Satisfaction rating must be between ${CampusIssueConstants.minSatisfactionRating} and ${CampusIssueConstants.maxSatisfactionRating}.',
+      );
+    }
+    return rating;
+  }
+
   static String? optionalValidCategory(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     return requireValidCategory(raw);
@@ -188,5 +219,105 @@ abstract final class CampusIssueValidator {
             'Cannot transition complaint from "$currentStatus" to "$targetStatus".',
       );
     }
+  }
+
+  static String requireValidAttachmentKind(String raw) {
+    final normalized = raw.trim().toUpperCase();
+    if (!CampusIssueConstants.allowedAttachmentKinds.contains(normalized)) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Invalid attachment kind. Allowed values: ${CampusIssueConstants.allowedAttachmentKinds.join(', ')}.',
+      );
+    }
+    return normalized;
+  }
+
+  static String requireValidAttachmentMimeType(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    if (!CampusIssueConstants.allowedAttachmentMimeTypes.contains(normalized)) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Unsupported file type "$normalized". Allowed images: JPEG, PNG, WebP. Allowed videos: MP4, MOV, WebM.',
+      );
+    }
+    return normalized;
+  }
+
+  static int maxBytesForAttachmentMimeType(String mimeType) {
+    final normalized = requireValidAttachmentMimeType(mimeType);
+    if (CampusIssueConstants.allowedVideoMimeTypes.contains(normalized)) {
+      return CampusIssueConstants.maxVideoAttachmentBytes;
+    }
+    return CampusIssueConstants.maxImageAttachmentBytes;
+  }
+
+  static int requireValidAttachmentSize(int sizeBytes, String mimeType) {
+    final maxBytes = maxBytesForAttachmentMimeType(mimeType);
+    if (sizeBytes <= 0) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Attachment file cannot be empty.',
+      );
+    }
+    if (sizeBytes > maxBytes) {
+      final maxMb = maxBytes ~/ (1024 * 1024);
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Attachment exceeds the ${maxMb}MB size limit.',
+      );
+    }
+    return sizeBytes;
+  }
+
+  /// Sanitizes user-supplied filenames into a safe single path segment.
+  static String requireValidAttachmentFileName(String raw) {
+    final baseName = raw.trim().split(RegExp(r'[/\\]')).last.trim();
+    if (baseName.isEmpty) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Attachment file name is required.',
+      );
+    }
+    final sanitized = baseName
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .replaceAll(RegExp(r'\.{2,}'), '.');
+    if (sanitized.isEmpty || sanitized == '.' || sanitized == '..') {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Attachment file name contains only invalid characters.',
+      );
+    }
+    if (sanitized.length > CampusIssueConstants.maxAttachmentFileNameLength) {
+      return sanitized.substring(
+        sanitized.length - CampusIssueConstants.maxAttachmentFileNameLength,
+      );
+    }
+    return sanitized;
+  }
+
+  static String buildAttachmentPrefix(int issueId, String kind) {
+    final cleanKind = requireValidAttachmentKind(kind);
+    return 'campusfix/issues/$issueId/${cleanKind.toLowerCase()}/';
+  }
+
+  static String requireValidAttachmentStoragePath(
+    String rawPath, {
+    required int issueId,
+    required String kind,
+  }) {
+    final clean = rawPath.trim();
+    final expectedPrefix = buildAttachmentPrefix(issueId, kind);
+    if (!clean.startsWith(expectedPrefix) ||
+        clean.contains('..') ||
+        clean.contains(r'\') ||
+        clean.length <= expectedPrefix.length) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'Invalid attachment storage path for complaint #$issueId.',
+      );
+    }
+    return clean;
   }
 }

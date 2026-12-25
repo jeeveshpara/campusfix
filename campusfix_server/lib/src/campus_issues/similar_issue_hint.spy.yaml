@@ -1,0 +1,8 @@
+class: SimilarIssueHint
+fields:
+  issueId: int
+  title: String
+  location: String
+  status: String
+  upvoteCount: int
+  createdAt: DateTime

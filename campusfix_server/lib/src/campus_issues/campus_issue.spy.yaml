@@ -17,6 +17,20 @@ fields:
   deletedAt: DateTime?
   deletedBy: UuidValue?
   deletedByUser: module:serverpod_auth_core:AuthUser?, relation(field=deletedBy, onDelete=SetNull)
+  priority: String?
+  departmentId: int?
+  department: CampusDepartment?, relation(field=departmentId, onDelete=SetNull)
+  firstResponseAt: DateTime?
+  responseDueAt: DateTime?
+  resolutionDueAt: DateTime?
+  slaBreached: bool?
+  escalatedAt: DateTime?
+  upvoteCount: int?
+  satisfactionRating: int?
+  feedbackComment: String?
+  ratedAt: DateTime?
+  organizationId: int?
+  organization: Organization?, relation(field=organizationId, onDelete=SetNull)
 indexes:
   campus_issue_student_idx:
     fields: studentId
@@ -30,3 +44,11 @@ indexes:
     fields: createdAt
   campus_issue_deleted_at_idx:
     fields: deletedAt
+  campus_issue_priority_idx:
+    fields: priority
+  campus_issue_department_idx:
+    fields: departmentId
+  campus_issue_sla_breached_idx:
+    fields: slaBreached
+  campus_issue_org_idx:
+    fields: organizationId

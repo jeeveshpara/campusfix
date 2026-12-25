@@ -1,11 +1,26 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 /// Shared CampusFix domain constants aligned with the existing backend schema.
 abstract final class IssueConstants {
   static const String statusPending = 'Pending';
   static const String statusInProgress = 'In Progress';
   static const String statusResolved = 'Resolved';
+
+  static const String priorityLow = 'Low';
+  static const String priorityMedium = 'Medium';
+  static const String priorityHigh = 'High';
+  static const String priorityUrgent = 'Urgent';
+
+  static const List<String> priorities = [
+    priorityLow,
+    priorityMedium,
+    priorityHigh,
+    priorityUrgent,
+  ];
+
+  static const Duration studentReopenWindow = Duration(days: 7);
 
   static const List<String> statuses = [
     statusPending,
@@ -32,6 +47,13 @@ abstract final class IssueConstants {
   static const int maxTitleLength = 120;
   static const int maxLocationLength = 120;
   static const int maxDescriptionLength = 2000;
+
+  static const String attachmentKindStudentEvidence = 'STUDENT_EVIDENCE';
+  static const String attachmentKindAdminProof = 'ADMIN_PROOF';
+  static const int maxImageAttachmentBytes = 5 * 1024 * 1024;
+  static const int maxVideoAttachmentBytes = 20 * 1024 * 1024;
+  static const int maxAttachmentsPerIssue = 10;
+  static const int maxAttachmentsPerSubmission = 3;
 
   static IconData categoryIcon(String category) {
     switch (category) {
@@ -101,6 +123,53 @@ abstract final class IssueConstants {
       default:
         return isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
     }
+  }
+
+  static Color priorityColor(String priority, Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    switch (priority.toLowerCase()) {
+      case 'urgent':
+        return isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+      case 'high':
+        return isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
+      case 'low':
+        return isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+      default:
+        return isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    }
+  }
+
+  static IconData priorityIcon(String priority) {
+    switch (priority.toLowerCase()) {
+      case 'urgent':
+        return Icons.priority_high_rounded;
+      case 'high':
+        return Icons.keyboard_double_arrow_up_rounded;
+      case 'low':
+        return Icons.keyboard_arrow_down_rounded;
+      default:
+        return Icons.drag_handle_rounded;
+    }
+  }
+
+  static bool canStudentReopen(CampusIssue issue, {DateTime? now}) {
+    if (issue.status != statusResolved || issue.resolvedAt == null) {
+      return false;
+    }
+    final current = (now ?? DateTime.now()).toUtc();
+    return current.difference(issue.resolvedAt!.toUtc()) <= studentReopenWindow;
+  }
+
+  static String? slaStatusLabel(CampusIssue issue, {DateTime? now}) {
+    if (issue.status == statusResolved) return null;
+    if (issue.slaBreached == true) return 'SLA Breached';
+    final due = issue.resolutionDueAt?.toUtc();
+    if (due == null) return null;
+    final diff = due.difference((now ?? DateTime.now()).toUtc());
+    if (diff.isNegative) return 'SLA Overdue';
+    if (diff.inDays >= 1) return 'Due in ${diff.inDays}d ${diff.inHours % 24}h';
+    if (diff.inHours >= 1) return 'Due in ${diff.inHours}h';
+    return 'Due in ${diff.inMinutes.clamp(1, 59)}m';
   }
 
   static int statusStepIndex(String status) {

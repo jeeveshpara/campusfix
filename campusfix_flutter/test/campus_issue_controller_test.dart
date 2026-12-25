@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +17,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
     this.profile,
     this.shouldFailList = false,
     this.shouldFailCreate = false,
+    this.shouldFailBinaryUpload = false,
     this.unauthorized = false,
     this.forbiddenDetailIds = const {},
   }) : _issues = List<CampusIssue>.from(initialIssues ?? const []),
@@ -53,13 +57,61 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
   CampusUserProfile? profile;
   bool shouldFailList;
   bool shouldFailCreate;
+  bool shouldFailBinaryUpload;
   bool unauthorized;
   Set<int> forbiddenDetailIds;
   int _nextId = 100;
+  int _nextAttachmentId = 500;
 
   static bool _isAdminRole(String? role) {
     final normalized = role?.toUpperCase();
     return normalized == 'ADMIN' || normalized == 'SUPER_ADMIN';
+  }
+
+  static bool _isStaffRole(String? role) {
+    final normalized = role?.toUpperCase();
+    return _isAdminRole(role) || normalized == 'TECHNICIAN';
+  }
+
+  final List<CampusDepartment> _departments = [
+    CampusDepartment(
+      id: 1,
+      code: 'IT_NETWORK',
+      name: 'IT / Network',
+      defaultCategories: 'Wi-Fi',
+      isActive: true,
+      createdAt: DateTime.utc(2026, 12, 1),
+    ),
+    CampusDepartment(
+      id: 2,
+      code: 'ELECTRICAL',
+      name: 'Electrical',
+      defaultCategories: 'Electricity',
+      isActive: true,
+      createdAt: DateTime.utc(2026, 12, 1),
+    ),
+  ];
+
+  final List<RoleAuditLog> _auditLogs = [];
+  final Map<int, Set<UuidValue>> _upvotesByIssue = {};
+  final Map<int, List<IssueAttachment>> _attachmentsByIssue = {};
+  final Set<String> _uploadedStoragePaths = {};
+  final StreamController<CampusIssueEvent> _eventStreamController =
+      StreamController<CampusIssueEvent>.broadcast();
+  late UserNotificationPreference _notificationPreference =
+      UserNotificationPreference(
+        authUserId:
+            profile?.authUserId ??
+            UuidValue.fromString('01900000-0000-7000-8000-000000000001'),
+        emailEnabled: true,
+        pushEnabled: true,
+        realtimeEnabled: true,
+        updatedAt: DateTime.utc(2026, 12, 1),
+      );
+  final Map<String, UserDeviceToken> _deviceTokens = {};
+
+  void emitRealtimeEvent(CampusIssueEvent event) {
+    _eventStreamController.add(event);
   }
 
   @override
@@ -99,6 +151,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
     required String description,
     required String category,
     required String location,
+    String? priority,
   }) async {
     if (unauthorized) {
       throw CampusIssueException(
@@ -110,6 +163,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
       throw Exception('Timeout waiting for server');
     }
     final now = DateTime.utc(2026, 12, 22, 10, 0);
+    final deptId = category == 'Wi-Fi' ? 1 : 2;
     final created = CampusIssue(
       id: _nextId++,
       title: title,
@@ -119,6 +173,13 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
       status: IssueConstants.statusPending,
       createdAt: now,
       updatedAt: now,
+      studentId: profile?.authUserId,
+      priority: priority ?? IssueConstants.priorityMedium,
+      departmentId: deptId,
+      responseDueAt: now.add(const Duration(hours: 4)),
+      resolutionDueAt: now.add(const Duration(hours: 24)),
+      slaBreached: false,
+      upvoteCount: 0,
     );
     _issues.add(created);
     _historyByIssueId[created.id!] = [
@@ -132,6 +193,96 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
       ),
     ];
     return created;
+  }
+
+  @override
+  Future<List<SimilarIssueHint>> findSimilarIssues(
+    String title,
+    String location,
+  ) async {
+    final locNeedle = location.trim().toLowerCase();
+    final titleWords = title
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.length >= 3)
+        .toSet();
+    final matches = _issues.where((i) {
+      if (i.status == IssueConstants.statusResolved) return false;
+      final locMatch =
+          locNeedle.isNotEmpty && i.location.toLowerCase().contains(locNeedle);
+      final titleMatch = titleWords.any(
+        (w) => i.title.toLowerCase().contains(w),
+      );
+      return locMatch || titleMatch;
+    });
+    return matches
+        .take(3)
+        .map(
+          (i) => SimilarIssueHint(
+            issueId: i.id ?? 0,
+            title: i.title,
+            location: i.location,
+            status: i.status,
+            upvoteCount: i.upvoteCount ?? 0,
+            createdAt: i.createdAt,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<CampusIssue> toggleUpvote(int issueId) async {
+    final idx = _issues.indexWhere((i) => i.id == issueId);
+    final userId =
+        profile?.authUserId ??
+        UuidValue.fromString('01900000-0000-7000-8000-000000000001');
+    final voters = _upvotesByIssue[issueId] ??= <UuidValue>{};
+    if (!voters.remove(userId)) {
+      voters.add(userId);
+    }
+    final updated = _issues[idx].copyWith(upvoteCount: voters.length);
+    _issues[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<CampusIssue> submitSatisfactionRating(
+    int issueId,
+    int rating, {
+    String? comment,
+  }) async {
+    final idx = _issues.indexWhere((i) => i.id == issueId);
+    final updated = _issues[idx].copyWith(
+      satisfactionRating: rating,
+      feedbackComment: comment,
+      ratedAt: DateTime.now().toUtc(),
+    );
+    _issues[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<CampusIssue> reopenIssue(int issueId, String reason) async {
+    final idx = _issues.indexWhere((i) => i.id == issueId);
+    final now = DateTime.now().toUtc();
+    final updated = _issues[idx].copyWith(
+      status: IssueConstants.statusInProgress,
+      resolvedAt: null,
+      updatedAt: now,
+    );
+    _issues[idx] = updated;
+    (_historyByIssueId[issueId] ??= []).add(
+      ComplaintStatusHistory(
+        issueId: issueId,
+        previousStatus: IssueConstants.statusResolved,
+        newStatus: IssueConstants.statusInProgress,
+        updatedByName: profile?.fullName ?? 'Student',
+        remarks: 'Reopened by student: $reason',
+        changedAt: now,
+      ),
+    );
+    return updated;
   }
 
   @override
@@ -159,6 +310,9 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
       issue: issue,
       history: _historyByIssueId[id] ?? const [],
       studentName: profile?.fullName,
+      attachments: List<IssueAttachment>.from(
+        _attachmentsByIssue[id] ?? const [],
+      ),
     );
   }
 
@@ -171,16 +325,20 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
     String? category,
     String? location,
     String? query,
+    String? priority,
+    int? departmentId,
     bool onlyUnassigned = false,
     bool onlyAssigned = false,
     bool openOnly = false,
+    bool onlySlaBreached = false,
     UuidValue? assignedAdminId,
     DateTime? startDate,
     DateTime? endDate,
+    String? sortBy,
     int limit = 20,
     int offset = 0,
   }) async {
-    if (!_isAdminRole(profile?.role)) {
+    if (!_isStaffRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -347,10 +505,149 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
       role: normalized,
       createdAt: current.createdAt,
       isBlocked: current.isBlocked,
+      departmentId: current.departmentId,
+      departmentName: current.departmentName,
+    );
+    _users[idx] = updated;
+    _auditLogs.insert(
+      0,
+      RoleAuditLog(
+        actorUserId: profile?.authUserId,
+        actorDisplayName: profile?.fullName ?? 'Admin',
+        targetUserId: current.authUserId,
+        targetDisplayName: current.fullName ?? current.email ?? 'User',
+        action: 'ROLE_CHANGE',
+        previousValue: current.role,
+        newValue: normalized,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<List<CampusUserProfile>> listAssignableStaff() async {
+    if (!_isStaffRole(profile?.role)) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Operations staff privileges are required for this action.',
+      );
+    }
+    return _users.where((u) => _isStaffRole(u.role)).toList();
+  }
+
+  @override
+  Future<List<CampusDepartment>> listDepartments() async {
+    if (!_isStaffRole(profile?.role)) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Operations staff privileges are required for this action.',
+      );
+    }
+    return List<CampusDepartment>.from(_departments);
+  }
+
+  @override
+  Future<CampusUserProfile> setUserBlocked(
+    UuidValue targetAuthUserId,
+    bool blocked, {
+    String? reason,
+  }) async {
+    final idx = _users.indexWhere((u) => u.authUserId == targetAuthUserId);
+    final current = _users[idx];
+    final updated = CampusUserProfile(
+      authUserId: current.authUserId,
+      fullName: current.fullName,
+      email: current.email,
+      role: current.role,
+      createdAt: current.createdAt,
+      isBlocked: blocked,
+      departmentId: current.departmentId,
+      departmentName: current.departmentName,
+    );
+    _users[idx] = updated;
+    _auditLogs.insert(
+      0,
+      RoleAuditLog(
+        actorUserId: profile?.authUserId,
+        actorDisplayName: profile?.fullName ?? 'Admin',
+        targetUserId: current.authUserId,
+        targetDisplayName: current.fullName ?? current.email ?? 'User',
+        action: blocked ? 'USER_BLOCKED' : 'USER_UNBLOCKED',
+        previousValue: current.isBlocked ? 'BLOCKED' : 'ACTIVE',
+        newValue: blocked ? 'BLOCKED' : 'ACTIVE',
+        reason: reason,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<CampusUserProfile> setUserDepartment(
+    UuidValue targetAuthUserId,
+    int? departmentId,
+  ) async {
+    final idx = _users.indexWhere((u) => u.authUserId == targetAuthUserId);
+    final current = _users[idx];
+    final dept = _departments.where((d) => d.id == departmentId).firstOrNull;
+    final updated = CampusUserProfile(
+      authUserId: current.authUserId,
+      fullName: current.fullName,
+      email: current.email,
+      role: current.role,
+      createdAt: current.createdAt,
+      isBlocked: current.isBlocked,
+      departmentId: departmentId,
+      departmentName: dept?.name,
     );
     _users[idx] = updated;
     return updated;
   }
+
+  @override
+  Future<List<RoleAuditLog>> listRoleAuditLogs({
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    return List<RoleAuditLog>.from(_auditLogs);
+  }
+
+  @override
+  Future<CampusIssue> reassignDepartment(
+    int id,
+    int departmentId, {
+    String? remarks,
+  }) async {
+    final idx = _issues.indexWhere((i) => i.id == id);
+    final updated = _issues[idx].copyWith(departmentId: departmentId);
+    _issues[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<List<SlaPolicy>> listSlaPolicies() async => const [];
+
+  @override
+  Future<SlaPolicy> upsertSlaPolicy({
+    required String category,
+    required String priority,
+    required int firstResponseMinutes,
+    required int resolutionMinutes,
+    required int escalateUnassignedMinutes,
+  }) async {
+    return SlaPolicy(
+      category: category,
+      priority: priority,
+      firstResponseMinutes: firstResponseMinutes,
+      resolutionMinutes: resolutionMinutes,
+      escalateUnassignedMinutes: escalateUnassignedMinutes,
+      updatedAt: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<int> runSlaScanNow() async => 1;
 
   @override
   Future<CampusIssue> assignIssue(int id, UuidValue? adminId) async {
@@ -452,6 +749,245 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
         changedAt: now,
       ),
     );
+    return updated;
+  }
+
+  @override
+  Future<AttachmentUploadRequest> requestAttachmentUpload(
+    int issueId,
+    String fileName,
+    String mimeType,
+    int sizeBytes,
+    String kind,
+  ) async {
+    if (kind == IssueConstants.attachmentKindAdminProof &&
+        !_isStaffRole(profile?.role)) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message:
+            'Only administrators or assigned technicians can attach resolution proof.',
+      );
+    }
+    final path =
+        'campusfix/issues/$issueId/${kind.toLowerCase()}/${DateTime.now().microsecondsSinceEpoch}_$fileName';
+    return AttachmentUploadRequest(
+      storageId: 'private',
+      storagePath: path,
+      uploadDescription: '{"url":"http://127.0.0.1/upload","type":"binary"}',
+      expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+      maxFileSize: IssueConstants.maxImageAttachmentBytes,
+    );
+  }
+
+  @override
+  Future<bool> uploadBytesToSignedUrl(
+    String uploadDescription,
+    Uint8List bytes,
+  ) async {
+    if (shouldFailBinaryUpload) return false;
+    _uploadedStoragePaths.add(uploadDescription);
+    return true;
+  }
+
+  @override
+  Future<IssueAttachment> confirmAttachmentUpload(
+    int issueId,
+    String storagePath,
+    String fileName,
+    String mimeType,
+    int sizeBytes,
+    String kind,
+  ) async {
+    final attachment = IssueAttachment(
+      id: _nextAttachmentId++,
+      issueId: issueId,
+      uploaderId: profile?.authUserId,
+      uploaderName: profile?.fullName ?? 'User',
+      kind: kind,
+      storageId: 'private',
+      storagePath: storagePath,
+      fileName: fileName,
+      mimeType: mimeType,
+      sizeBytes: sizeBytes,
+      createdAt: DateTime.now().toUtc(),
+    );
+    (_attachmentsByIssue[issueId] ??= []).add(attachment);
+    return attachment;
+  }
+
+  @override
+  Future<String> getAttachmentDownloadUrl(int attachmentId) async {
+    return 'https://storage.campusfix.test/signed/$attachmentId';
+  }
+
+  @override
+  Future<bool> deleteAttachment(int attachmentId) async {
+    for (final list in _attachmentsByIssue.values) {
+      final before = list.length;
+      list.removeWhere((a) => a.id == attachmentId);
+      if (list.length != before) return true;
+    }
+    return false;
+  }
+
+  @override
+  Stream<CampusIssueEvent> watchIssueUpdates() => _eventStreamController.stream;
+
+  @override
+  Future<UserNotificationPreference> getNotificationPreferences() async {
+    return _notificationPreference;
+  }
+
+  @override
+  Future<UserNotificationPreference> updateNotificationPreferences({
+    required bool emailEnabled,
+    required bool pushEnabled,
+    required bool realtimeEnabled,
+  }) async {
+    _notificationPreference = UserNotificationPreference(
+      authUserId: _notificationPreference.authUserId,
+      emailEnabled: emailEnabled,
+      pushEnabled: pushEnabled,
+      realtimeEnabled: realtimeEnabled,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    return _notificationPreference;
+  }
+
+  @override
+  Future<UserDeviceToken> registerDeviceToken(
+    String fcmToken,
+    String platform, {
+    String? deviceLabel,
+  }) async {
+    final token = UserDeviceToken(
+      authUserId:
+          profile?.authUserId ??
+          UuidValue.fromString('01900000-0000-7000-8000-000000000001'),
+      fcmToken: fcmToken,
+      platform: platform,
+      deviceLabel: deviceLabel,
+      isActive: true,
+      createdAt: DateTime.now().toUtc(),
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _deviceTokens[fcmToken] = token;
+    return token;
+  }
+
+  final List<Organization> _organizations = [
+    Organization(
+      id: 1,
+      name: 'CampusFix Main Campus',
+      slug: 'default',
+      requireDomainMatch: false,
+      autoVerifyAllowedDomains: false,
+      categoriesJson:
+          '["Wi-Fi","Electricity","Classroom","Water","Cleanliness","Other"]',
+      buildingsJson: '["Central Library","Block A"]',
+      isActive: true,
+      createdAt: DateTime.utc(2026, 12, 1),
+    ),
+  ];
+
+  @override
+  Future<bool> unregisterDeviceToken(String fcmToken) async {
+    return _deviceTokens.remove(fcmToken) != null;
+  }
+
+  @override
+  Future<TenantPublicConfig> resolveCampus({String? host, String? slug}) async {
+    final cleanSlug = slug?.trim().toLowerCase();
+    final org =
+        _organizations.where((o) => o.slug == cleanSlug).firstOrNull ??
+        _organizations.first;
+    return TenantPublicConfig(
+      organizationId: org.id ?? 1,
+      name: org.name,
+      slug: org.slug,
+      allowedEmailDomains:
+          org.allowedEmailDomains
+              ?.split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList() ??
+          const [],
+      requireDomainMatch: org.requireDomainMatch,
+      categories: const [
+        'Wi-Fi',
+        'Electricity',
+        'Classroom',
+        'Water',
+        'Cleanliness',
+        'Other',
+      ],
+      buildings: const ['Central Library', 'Block A'],
+      primaryColorHex: org.primaryColorHex,
+    );
+  }
+
+  @override
+  Future<List<TenantPublicConfig>> listActiveCampuses() async {
+    final list = <TenantPublicConfig>[];
+    for (final org in _organizations.where((o) => o.isActive)) {
+      list.add(await resolveCampus(slug: org.slug));
+    }
+    return list;
+  }
+
+  @override
+  Future<Organization> getMyOrganization() async => _organizations.first;
+
+  @override
+  Future<List<Organization>> listAllOrganizations() async =>
+      List<Organization>.from(_organizations);
+
+  @override
+  Future<Organization> createOrganization({
+    required String name,
+    required String slug,
+    String? allowedEmailDomains,
+    bool requireDomainMatch = false,
+    bool autoVerifyAllowedDomains = false,
+    List<String>? categories,
+    List<String>? buildings,
+    List<String>? adminEmails,
+    String? primaryColorHex,
+  }) async {
+    final created = Organization(
+      id: _organizations.length + 1,
+      name: name.trim(),
+      slug: slug.trim().toLowerCase(),
+      allowedEmailDomains: allowedEmailDomains?.trim(),
+      requireDomainMatch: requireDomainMatch,
+      autoVerifyAllowedDomains: autoVerifyAllowedDomains,
+      isActive: true,
+      createdAt: DateTime.now().toUtc(),
+    );
+    _organizations.add(created);
+    return created;
+  }
+
+  @override
+  Future<Organization> updateMyOrganization({
+    String? name,
+    String? allowedEmailDomains,
+    bool? requireDomainMatch,
+    bool? autoVerifyAllowedDomains,
+    List<String>? categories,
+    List<String>? buildings,
+    List<String>? adminEmails,
+    String? primaryColorHex,
+    bool? isActive,
+  }) async {
+    final current = _organizations.first;
+    final updated = current.copyWith(
+      name: name ?? current.name,
+      allowedEmailDomains: allowedEmailDomains ?? current.allowedEmailDomains,
+      requireDomainMatch: requireDomainMatch ?? current.requireDomainMatch,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _organizations[0] = updated;
     return updated;
   }
 }
@@ -1057,6 +1593,95 @@ void main() {
       expect(demotedStudent.role, 'STUDENT');
       expect(controller.admins, hasLength(1));
       expect(controller.adminAssignedFilter, isNull);
+
+      final blocked = await controller.setUserBlocked(
+        studentId,
+        true,
+        reason: 'Policy check',
+      );
+      expect(blocked.isBlocked, isTrue);
+      expect(
+        controller.roleAuditLogs.any((l) => l.action == 'USER_BLOCKED'),
+        isTrue,
+      );
+
+      final unblocked = await controller.setUserBlocked(studentId, false);
+      expect(unblocked.isBlocked, isFalse);
+
+      await controller.assignUserRole(studentId, 'TECHNICIAN');
+      final deptUpdated = await controller.setUserDepartment(studentId, 1);
+      expect(deptUpdated.departmentId, 1);
+      expect(deptUpdated.departmentName, 'IT / Network');
+    },
+  );
+
+  test(
+    'M9 controller uploads, fetches signed URL, and deletes media attachments',
+    () async {
+      final studentId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000001',
+      );
+      final gateway = FakeCampusIssueGateway(
+        initialIssues: [
+          CampusIssue(
+            id: 42,
+            title: 'Broken projector cable',
+            description: 'HDMI cable snapped inside Lecture Hall 3.',
+            category: 'Classroom',
+            location: 'Block A',
+            status: 'Pending',
+            createdAt: DateTime.utc(2026, 12, 24),
+            studentId: studentId,
+          ),
+        ],
+        profile: CampusUserProfile(
+          authUserId: studentId,
+          fullName: 'Aarav Patel',
+          email: 'aarav@campus.edu',
+          role: 'STUDENT',
+          createdAt: DateTime.utc(2026, 12, 2),
+          isBlocked: false,
+        ),
+      );
+      final controller = CampusIssueController(gateway: gateway);
+
+      final attachment = await controller.uploadAttachment(
+        issueId: 42,
+        fileName: 'hdmi.jpg',
+        mimeType: 'image/jpeg',
+        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]),
+        kind: IssueConstants.attachmentKindStudentEvidence,
+      );
+      expect(attachment.issueId, 42);
+      expect(attachment.kind, IssueConstants.attachmentKindStudentEvidence);
+
+      final detail = await controller.fetchIssueDetail(42);
+      expect(detail.attachments, hasLength(1));
+
+      final url = await controller.fetchAttachmentDownloadUrl(attachment.id!);
+      expect(url, contains('/signed/'));
+
+      expect(await controller.deleteAttachment(attachment.id!), isTrue);
+      final afterDelete = await controller.fetchIssueDetail(42);
+      expect(afterDelete.attachments, isEmpty);
+
+      gateway.shouldFailBinaryUpload = true;
+      await expectLater(
+        () => controller.uploadAttachment(
+          issueId: 42,
+          fileName: 'retry.jpg',
+          mimeType: 'image/jpeg',
+          bytes: Uint8List.fromList([1, 2, 3]),
+          kind: IssueConstants.attachmentKindStudentEvidence,
+        ),
+        throwsA(
+          isA<CampusIssueException>().having(
+            (e) => e.code,
+            'code',
+            'upload_failed',
+          ),
+        ),
+      );
     },
   );
 }

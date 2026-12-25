@@ -1,0 +1,20 @@
+class: IssueAttachment
+table: issue_attachment
+fields:
+  issueId: int, relation(parent=campus_issue, onDelete=Restrict)
+  uploaderId: UuidValue?
+  uploader: module:serverpod_auth_core:AuthUser?, relation(field=uploaderId, onDelete=SetNull)
+  uploaderName: String?
+  kind: String
+  storageId: String
+  storagePath: String
+  fileName: String
+  mimeType: String
+  sizeBytes: int
+  createdAt: DateTime
+indexes:
+  issue_attachment_issue_idx:
+    fields: issueId, createdAt
+  issue_attachment_storage_path_idx:
+    fields: storageId, storagePath
+    unique: true

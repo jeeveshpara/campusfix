@@ -16,6 +16,8 @@ import 'package:campusfix_server/src/generated/protocol.dart' as _ihd7ouaa;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
+import '../campus_issues/campus_department.dart' as _if1e39dt;
+import '../organizations/organization.dart' as _imqecrcy;
 
 abstract class CampusIssue
     implements _is.TableRow<int?>, _is.ProtocolSerialization {
@@ -37,6 +39,20 @@ abstract class CampusIssue
     this.deletedAt,
     this.deletedBy,
     this.deletedByUser,
+    this.priority,
+    this.departmentId,
+    this.department,
+    this.firstResponseAt,
+    this.responseDueAt,
+    this.resolutionDueAt,
+    this.slaBreached,
+    this.escalatedAt,
+    this.upvoteCount,
+    this.satisfactionRating,
+    this.feedbackComment,
+    this.ratedAt,
+    this.organizationId,
+    this.organization,
   });
 
   factory CampusIssue({
@@ -57,6 +73,20 @@ abstract class CampusIssue
     DateTime? deletedAt,
     _is.UuidValue? deletedBy,
     _iacs.AuthUser? deletedByUser,
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department,
+    DateTime? firstResponseAt,
+    DateTime? responseDueAt,
+    DateTime? resolutionDueAt,
+    bool? slaBreached,
+    DateTime? escalatedAt,
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt,
+    int? organizationId,
+    _imqecrcy.Organization? organization,
   }) = _CampusIssueImpl;
 
   factory CampusIssue.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -106,6 +136,48 @@ abstract class CampusIssue
           : _ihd7ouaa.Protocol().deserialize<_iacs.AuthUser>(
               jsonSerialization['deletedByUser'],
             ),
+      priority: jsonSerialization['priority'] as String?,
+      departmentId: jsonSerialization['departmentId'] as int?,
+      department: jsonSerialization['department'] == null
+          ? null
+          : _ihd7ouaa.Protocol().deserialize<_if1e39dt.CampusDepartment>(
+              jsonSerialization['department'],
+            ),
+      firstResponseAt: jsonSerialization['firstResponseAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['firstResponseAt'],
+            ),
+      responseDueAt: jsonSerialization['responseDueAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['responseDueAt'],
+            ),
+      resolutionDueAt: jsonSerialization['resolutionDueAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['resolutionDueAt'],
+            ),
+      slaBreached: jsonSerialization['slaBreached'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['slaBreached']),
+      escalatedAt: jsonSerialization['escalatedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['escalatedAt'],
+            ),
+      upvoteCount: jsonSerialization['upvoteCount'] as int?,
+      satisfactionRating: jsonSerialization['satisfactionRating'] as int?,
+      feedbackComment: jsonSerialization['feedbackComment'] as String?,
+      ratedAt: jsonSerialization['ratedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['ratedAt']),
+      organizationId: jsonSerialization['organizationId'] as int?,
+      organization: jsonSerialization['organization'] == null
+          ? null
+          : _ihd7ouaa.Protocol().deserialize<_imqecrcy.Organization>(
+              jsonSerialization['organization'],
+            ),
     );
   }
 
@@ -148,6 +220,34 @@ abstract class CampusIssue
 
   _iacs.AuthUser? deletedByUser;
 
+  String? priority;
+
+  int? departmentId;
+
+  _if1e39dt.CampusDepartment? department;
+
+  DateTime? firstResponseAt;
+
+  DateTime? responseDueAt;
+
+  DateTime? resolutionDueAt;
+
+  bool? slaBreached;
+
+  DateTime? escalatedAt;
+
+  int? upvoteCount;
+
+  int? satisfactionRating;
+
+  String? feedbackComment;
+
+  DateTime? ratedAt;
+
+  int? organizationId;
+
+  _imqecrcy.Organization? organization;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -172,6 +272,22 @@ abstract class CampusIssue
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
     _is.UuidValue? deletedBy = const _is.$UndefinedUuidValue(),
     _iacs.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department =
+        const _UndefinedCampusIssue$department(),
+    DateTime? firstResponseAt = const _is.$UndefinedDateTime(),
+    DateTime? responseDueAt = const _is.$UndefinedDateTime(),
+    DateTime? resolutionDueAt = const _is.$UndefinedDateTime(),
+    bool? slaBreached,
+    DateTime? escalatedAt = const _is.$UndefinedDateTime(),
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt = const _is.$UndefinedDateTime(),
+    int? organizationId,
+    _imqecrcy.Organization? organization =
+        const _UndefinedCampusIssue$organization(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -194,6 +310,20 @@ abstract class CampusIssue
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
       if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
       if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
+      if (priority != null) 'priority': priority,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (department != null) 'department': department?.toJson(),
+      if (firstResponseAt != null) 'firstResponseAt': firstResponseAt?.toJson(),
+      if (responseDueAt != null) 'responseDueAt': responseDueAt?.toJson(),
+      if (resolutionDueAt != null) 'resolutionDueAt': resolutionDueAt?.toJson(),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalatedAt != null) 'escalatedAt': escalatedAt?.toJson(),
+      if (upvoteCount != null) 'upvoteCount': upvoteCount,
+      if (satisfactionRating != null) 'satisfactionRating': satisfactionRating,
+      if (feedbackComment != null) 'feedbackComment': feedbackComment,
+      if (ratedAt != null) 'ratedAt': ratedAt?.toJson(),
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organization != null) 'organization': organization?.toJson(),
     };
   }
 
@@ -218,6 +348,21 @@ abstract class CampusIssue
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
       if (deletedBy != null) 'deletedBy': deletedBy?.toJson(),
       if (deletedByUser != null) 'deletedByUser': deletedByUser?.toJson(),
+      if (priority != null) 'priority': priority,
+      if (departmentId != null) 'departmentId': departmentId,
+      if (department != null) 'department': department?.toJsonForProtocol(),
+      if (firstResponseAt != null) 'firstResponseAt': firstResponseAt?.toJson(),
+      if (responseDueAt != null) 'responseDueAt': responseDueAt?.toJson(),
+      if (resolutionDueAt != null) 'resolutionDueAt': resolutionDueAt?.toJson(),
+      if (slaBreached != null) 'slaBreached': slaBreached,
+      if (escalatedAt != null) 'escalatedAt': escalatedAt?.toJson(),
+      if (upvoteCount != null) 'upvoteCount': upvoteCount,
+      if (satisfactionRating != null) 'satisfactionRating': satisfactionRating,
+      if (feedbackComment != null) 'feedbackComment': feedbackComment,
+      if (ratedAt != null) 'ratedAt': ratedAt?.toJson(),
+      if (organizationId != null) 'organizationId': organizationId,
+      if (organization != null)
+        'organization': organization?.toJsonForProtocol(),
     };
   }
 
@@ -225,11 +370,15 @@ abstract class CampusIssue
     _iacs.AuthUserInclude? student,
     _iacs.AuthUserInclude? assignedAdmin,
     _iacs.AuthUserInclude? deletedByUser,
+    _if1e39dt.CampusDepartmentInclude? department,
+    _imqecrcy.OrganizationInclude? organization,
   }) {
     return CampusIssueInclude._(
       student: student,
       assignedAdmin: assignedAdmin,
       deletedByUser: deletedByUser,
+      department: department,
+      organization: organization,
     );
   }
 
@@ -264,6 +413,16 @@ class _UndefinedCampusIssue$student extends _is.UndefinedSentinel
   const _UndefinedCampusIssue$student();
 }
 
+class _UndefinedCampusIssue$department extends _is.UndefinedSentinel
+    implements _if1e39dt.CampusDepartment {
+  const _UndefinedCampusIssue$department();
+}
+
+class _UndefinedCampusIssue$organization extends _is.UndefinedSentinel
+    implements _imqecrcy.Organization {
+  const _UndefinedCampusIssue$organization();
+}
+
 class _CampusIssueImpl extends CampusIssue {
   _CampusIssueImpl({
     int? id,
@@ -283,6 +442,20 @@ class _CampusIssueImpl extends CampusIssue {
     DateTime? deletedAt,
     _is.UuidValue? deletedBy,
     _iacs.AuthUser? deletedByUser,
+    String? priority,
+    int? departmentId,
+    _if1e39dt.CampusDepartment? department,
+    DateTime? firstResponseAt,
+    DateTime? responseDueAt,
+    DateTime? resolutionDueAt,
+    bool? slaBreached,
+    DateTime? escalatedAt,
+    int? upvoteCount,
+    int? satisfactionRating,
+    String? feedbackComment,
+    DateTime? ratedAt,
+    int? organizationId,
+    _imqecrcy.Organization? organization,
   }) : super._(
          id: id,
          title: title,
@@ -301,6 +474,20 @@ class _CampusIssueImpl extends CampusIssue {
          deletedAt: deletedAt,
          deletedBy: deletedBy,
          deletedByUser: deletedByUser,
+         priority: priority,
+         departmentId: departmentId,
+         department: department,
+         firstResponseAt: firstResponseAt,
+         responseDueAt: responseDueAt,
+         resolutionDueAt: resolutionDueAt,
+         slaBreached: slaBreached,
+         escalatedAt: escalatedAt,
+         upvoteCount: upvoteCount,
+         satisfactionRating: satisfactionRating,
+         feedbackComment: feedbackComment,
+         ratedAt: ratedAt,
+         organizationId: organizationId,
+         organization: organization,
        );
 
   /// Returns a shallow copy of this [CampusIssue]
@@ -325,6 +512,22 @@ class _CampusIssueImpl extends CampusIssue {
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
     _is.UuidValue? deletedBy = const _is.$UndefinedUuidValue(),
     _iacs.AuthUser? deletedByUser = const _UndefinedCampusIssue$student(),
+    Object? priority = _Undefined,
+    Object? departmentId = _Undefined,
+    _if1e39dt.CampusDepartment? department =
+        const _UndefinedCampusIssue$department(),
+    DateTime? firstResponseAt = const _is.$UndefinedDateTime(),
+    DateTime? responseDueAt = const _is.$UndefinedDateTime(),
+    DateTime? resolutionDueAt = const _is.$UndefinedDateTime(),
+    Object? slaBreached = _Undefined,
+    DateTime? escalatedAt = const _is.$UndefinedDateTime(),
+    Object? upvoteCount = _Undefined,
+    Object? satisfactionRating = _Undefined,
+    Object? feedbackComment = _Undefined,
+    DateTime? ratedAt = const _is.$UndefinedDateTime(),
+    Object? organizationId = _Undefined,
+    _imqecrcy.Organization? organization =
+        const _UndefinedCampusIssue$organization(),
   }) {
     return CampusIssue(
       id: id is int? ? id : this.id,
@@ -364,6 +567,38 @@ class _CampusIssueImpl extends CampusIssue {
       deletedByUser: deletedByUser is _is.UndefinedSentinel
           ? this.deletedByUser?.copyWith()
           : deletedByUser,
+      priority: priority is String? ? priority : this.priority,
+      departmentId: departmentId is int? ? departmentId : this.departmentId,
+      department: department is _is.UndefinedSentinel
+          ? this.department?.copyWith()
+          : department,
+      firstResponseAt: firstResponseAt is _is.UndefinedSentinel
+          ? this.firstResponseAt
+          : firstResponseAt,
+      responseDueAt: responseDueAt is _is.UndefinedSentinel
+          ? this.responseDueAt
+          : responseDueAt,
+      resolutionDueAt: resolutionDueAt is _is.UndefinedSentinel
+          ? this.resolutionDueAt
+          : resolutionDueAt,
+      slaBreached: slaBreached is bool? ? slaBreached : this.slaBreached,
+      escalatedAt: escalatedAt is _is.UndefinedSentinel
+          ? this.escalatedAt
+          : escalatedAt,
+      upvoteCount: upvoteCount is int? ? upvoteCount : this.upvoteCount,
+      satisfactionRating: satisfactionRating is int?
+          ? satisfactionRating
+          : this.satisfactionRating,
+      feedbackComment: feedbackComment is String?
+          ? feedbackComment
+          : this.feedbackComment,
+      ratedAt: ratedAt is _is.UndefinedSentinel ? this.ratedAt : ratedAt,
+      organizationId: organizationId is int?
+          ? organizationId
+          : this.organizationId,
+      organization: organization is _is.UndefinedSentinel
+          ? this.organization?.copyWith()
+          : organization,
     );
   }
 }
@@ -446,6 +681,72 @@ class CampusIssueUpdateTable extends _is.UpdateTable<CampusIssueTable> {
     table.deletedBy,
     value,
   );
+
+  _is.ColumnValue<String, String> priority(String? value) => _is.ColumnValue(
+    table.priority,
+    value,
+  );
+
+  _is.ColumnValue<int, int> departmentId(int? value) => _is.ColumnValue(
+    table.departmentId,
+    value,
+  );
+
+  _is.ColumnValue<DateTime, DateTime> firstResponseAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.firstResponseAt,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> responseDueAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.responseDueAt,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> resolutionDueAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.resolutionDueAt,
+        value,
+      );
+
+  _is.ColumnValue<bool, bool> slaBreached(bool? value) => _is.ColumnValue(
+    table.slaBreached,
+    value,
+  );
+
+  _is.ColumnValue<DateTime, DateTime> escalatedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.escalatedAt,
+        value,
+      );
+
+  _is.ColumnValue<int, int> upvoteCount(int? value) => _is.ColumnValue(
+    table.upvoteCount,
+    value,
+  );
+
+  _is.ColumnValue<int, int> satisfactionRating(int? value) => _is.ColumnValue(
+    table.satisfactionRating,
+    value,
+  );
+
+  _is.ColumnValue<String, String> feedbackComment(String? value) =>
+      _is.ColumnValue(
+        table.feedbackComment,
+        value,
+      );
+
+  _is.ColumnValue<DateTime, DateTime> ratedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.ratedAt,
+        value,
+      );
+
+  _is.ColumnValue<int, int> organizationId(int? value) => _is.ColumnValue(
+    table.organizationId,
+    value,
+  );
 }
 
 class CampusIssueTable extends _is.Table<int?> {
@@ -503,6 +804,54 @@ class CampusIssueTable extends _is.Table<int?> {
       'deletedBy',
       this,
     );
+    priority = _is.ColumnString(
+      'priority',
+      this,
+    );
+    departmentId = _is.ColumnInt(
+      'departmentId',
+      this,
+    );
+    firstResponseAt = _is.ColumnDateTime(
+      'firstResponseAt',
+      this,
+    );
+    responseDueAt = _is.ColumnDateTime(
+      'responseDueAt',
+      this,
+    );
+    resolutionDueAt = _is.ColumnDateTime(
+      'resolutionDueAt',
+      this,
+    );
+    slaBreached = _is.ColumnBool(
+      'slaBreached',
+      this,
+    );
+    escalatedAt = _is.ColumnDateTime(
+      'escalatedAt',
+      this,
+    );
+    upvoteCount = _is.ColumnInt(
+      'upvoteCount',
+      this,
+    );
+    satisfactionRating = _is.ColumnInt(
+      'satisfactionRating',
+      this,
+    );
+    feedbackComment = _is.ColumnString(
+      'feedbackComment',
+      this,
+    );
+    ratedAt = _is.ColumnDateTime(
+      'ratedAt',
+      this,
+    );
+    organizationId = _is.ColumnInt(
+      'organizationId',
+      this,
+    );
   }
 
   late final CampusIssueUpdateTable updateTable;
@@ -538,6 +887,34 @@ class CampusIssueTable extends _is.Table<int?> {
   late final _is.ColumnUuid deletedBy;
 
   _iacs.AuthUserTable? _deletedByUser;
+
+  late final _is.ColumnString priority;
+
+  late final _is.ColumnInt departmentId;
+
+  _if1e39dt.CampusDepartmentTable? _department;
+
+  late final _is.ColumnDateTime firstResponseAt;
+
+  late final _is.ColumnDateTime responseDueAt;
+
+  late final _is.ColumnDateTime resolutionDueAt;
+
+  late final _is.ColumnBool slaBreached;
+
+  late final _is.ColumnDateTime escalatedAt;
+
+  late final _is.ColumnInt upvoteCount;
+
+  late final _is.ColumnInt satisfactionRating;
+
+  late final _is.ColumnString feedbackComment;
+
+  late final _is.ColumnDateTime ratedAt;
+
+  late final _is.ColumnInt organizationId;
+
+  _imqecrcy.OrganizationTable? _organization;
 
   _iacs.AuthUserTable get student {
     if (_student != null) return _student!;
@@ -578,6 +955,32 @@ class CampusIssueTable extends _is.Table<int?> {
     return _deletedByUser!;
   }
 
+  _if1e39dt.CampusDepartmentTable get department {
+    if (_department != null) return _department!;
+    _department = _is.createRelationTable(
+      relationFieldName: 'department',
+      field: CampusIssue.t.departmentId,
+      foreignField: _if1e39dt.CampusDepartment.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _if1e39dt.CampusDepartmentTable(tableRelation: foreignTableRelation),
+    );
+    return _department!;
+  }
+
+  _imqecrcy.OrganizationTable get organization {
+    if (_organization != null) return _organization!;
+    _organization = _is.createRelationTable(
+      relationFieldName: 'organization',
+      field: CampusIssue.t.organizationId,
+      foreignField: _imqecrcy.Organization.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _imqecrcy.OrganizationTable(tableRelation: foreignTableRelation),
+    );
+    return _organization!;
+  }
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -594,6 +997,18 @@ class CampusIssueTable extends _is.Table<int?> {
     resolvedAt,
     deletedAt,
     deletedBy,
+    priority,
+    departmentId,
+    firstResponseAt,
+    responseDueAt,
+    resolutionDueAt,
+    slaBreached,
+    escalatedAt,
+    upvoteCount,
+    satisfactionRating,
+    feedbackComment,
+    ratedAt,
+    organizationId,
   ];
 
   @override
@@ -607,6 +1022,12 @@ class CampusIssueTable extends _is.Table<int?> {
     if (relationField == 'deletedByUser') {
       return deletedByUser;
     }
+    if (relationField == 'department') {
+      return department;
+    }
+    if (relationField == 'organization') {
+      return organization;
+    }
     return null;
   }
 }
@@ -616,10 +1037,14 @@ class CampusIssueInclude extends _is.IncludeObject {
     _iacs.AuthUserInclude? student,
     _iacs.AuthUserInclude? assignedAdmin,
     _iacs.AuthUserInclude? deletedByUser,
+    _if1e39dt.CampusDepartmentInclude? department,
+    _imqecrcy.OrganizationInclude? organization,
   }) {
     _student = student;
     _assignedAdmin = assignedAdmin;
     _deletedByUser = deletedByUser;
+    _department = department;
+    _organization = organization;
   }
 
   _iacs.AuthUserInclude? _student;
@@ -628,11 +1053,17 @@ class CampusIssueInclude extends _is.IncludeObject {
 
   _iacs.AuthUserInclude? _deletedByUser;
 
+  _if1e39dt.CampusDepartmentInclude? _department;
+
+  _imqecrcy.OrganizationInclude? _organization;
+
   @override
   Map<String, _is.Include?> get includes => {
     'student': _student,
     'assignedAdmin': _assignedAdmin,
     'deletedByUser': _deletedByUser,
+    'department': _department,
+    'organization': _organization,
   };
 
   @override
@@ -1199,6 +1630,52 @@ class CampusIssueAttachRowRepository {
       transaction: transaction,
     );
   }
+
+  /// Creates a relation between the given [CampusIssue] and [CampusDepartment]
+  /// by setting the [CampusIssue]'s foreign key `departmentId` to refer to the [CampusDepartment].
+  Future<void> department(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue,
+    _if1e39dt.CampusDepartment department, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+    if (department.id == null) {
+      throw ArgumentError.notNull('department.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(departmentId: department.id);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.departmentId],
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a relation between the given [CampusIssue] and [Organization]
+  /// by setting the [CampusIssue]'s foreign key `organizationId` to refer to the [Organization].
+  Future<void> organization(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue,
+    _imqecrcy.Organization organization, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+    if (organization.id == null) {
+      throw ArgumentError.notNull('organization.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(organizationId: organization.id);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.organizationId],
+      transaction: transaction,
+    );
+  }
 }
 
 class CampusIssueDetachRowRepository {
@@ -1266,6 +1743,50 @@ class CampusIssueDetachRowRepository {
     await session.db.updateRow<CampusIssue>(
       $campusIssue,
       columns: [CampusIssue.t.deletedBy],
+      transaction: transaction,
+    );
+  }
+
+  /// Detaches the relation between this [CampusIssue] and the [CampusDepartment] set in `department`
+  /// by setting the [CampusIssue]'s foreign key `departmentId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> department(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(departmentId: null);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.departmentId],
+      transaction: transaction,
+    );
+  }
+
+  /// Detaches the relation between this [CampusIssue] and the [Organization] set in `organization`
+  /// by setting the [CampusIssue]'s foreign key `organizationId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> organization(
+    _is.DatabaseSession session,
+    CampusIssue campusIssue, {
+    _is.Transaction? transaction,
+  }) async {
+    if (campusIssue.id == null) {
+      throw ArgumentError.notNull('campusIssue.id');
+    }
+
+    var $campusIssue = campusIssue.copyWith(organizationId: null);
+    await session.db.updateRow<CampusIssue>(
+      $campusIssue,
+      columns: [CampusIssue.t.organizationId],
       transaction: transaction,
     );
   }

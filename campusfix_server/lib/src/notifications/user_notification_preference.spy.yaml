@@ -1,0 +1,12 @@
+class: UserNotificationPreference
+table: user_notification_preference
+fields:
+  authUserId: UuidValue, relation(parent=serverpod_auth_core_user, onDelete=Cascade)
+  emailEnabled: bool
+  pushEnabled: bool
+  realtimeEnabled: bool
+  updatedAt: DateTime
+indexes:
+  user_notif_pref_auth_idx:
+    fields: authUserId
+    unique: true
