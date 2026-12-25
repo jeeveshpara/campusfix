@@ -323,7 +323,7 @@ class EndpointUserProfile extends _isc.EndpointRef {
   @override
   String get name => 'userProfile';
 
-  /// Returns the currently authenticated user's profile and authoritative role.
+  /// Returns the caller's profile and authoritative role, enforcing `!blocked`.
   _ida.Future<_i8xexyi8.CampusUserProfile> me() =>
       caller.callServerEndpoint<_i8xexyi8.CampusUserProfile>(
         'userProfile',
@@ -331,7 +331,8 @@ class EndpointUserProfile extends _isc.EndpointRef {
         {},
       );
 
-  /// Returns the server-authoritative role (`STUDENT` or `ADMIN`).
+  /// Returns the server-authoritative DB role (`STUDENT`, `TECHNICIAN`,
+  /// `ADMIN`, or `SUPER_ADMIN`).
   _ida.Future<String> verifyRole() => caller.callServerEndpoint<String>(
     'userProfile',
     'verifyRole',
@@ -797,7 +798,7 @@ class EndpointCampusIssue extends _isc.EndpointRef {
     },
   );
 
-  /// Triggers an immediate SLA scan across open complaints (admin-only).
+  /// Triggers an immediate SLA scan across open complaints in the caller's campus (admin-only).
   _ida.Future<int> runSlaScanNow() => caller.callServerEndpoint<int>(
     'campusIssue',
     'runSlaScanNow',
