@@ -45,6 +45,13 @@ abstract interface class CampusIssueGateway {
 
   Future<List<CampusUserProfile>> listAdmins();
 
+  Future<List<CampusUserProfile>> listUsers({String? role, String? query});
+
+  Future<CampusUserProfile> setUserRole(
+    UuidValue targetAuthUserId,
+    String role,
+  );
+
   Future<CampusIssue> assignIssue(int id, UuidValue? adminId);
 
   Future<CampusIssue> updateIssueStatus(
@@ -153,6 +160,19 @@ class ServerpodCampusIssueGateway implements CampusIssueGateway {
   @override
   Future<List<CampusUserProfile>> listAdmins() {
     return _client.userProfile.listAdmins();
+  }
+
+  @override
+  Future<List<CampusUserProfile>> listUsers({String? role, String? query}) {
+    return _client.userProfile.listUsers(role: role, query: query);
+  }
+
+  @override
+  Future<CampusUserProfile> setUserRole(
+    UuidValue targetAuthUserId,
+    String role,
+  ) {
+    return _client.userProfile.setUserRole(targetAuthUserId, role);
   }
 
   @override

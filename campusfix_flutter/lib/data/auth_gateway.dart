@@ -148,8 +148,8 @@ class ServerpodAuthGateway implements CampusAuthGateway {
 
   @override
   Future<bool> verifyIsAdmin() async {
-    final role = await client.userProfile.verifyRole();
-    return role.trim().toUpperCase() == 'ADMIN';
+    final role = (await client.userProfile.verifyRole()).trim().toUpperCase();
+    return role == 'ADMIN' || role == 'SUPER_ADMIN';
   }
 
   @override

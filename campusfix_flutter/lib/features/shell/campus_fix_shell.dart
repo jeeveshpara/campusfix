@@ -12,6 +12,7 @@ import '../admin/admin_dashboard_screen.dart';
 import '../admin/admin_issues_screen.dart';
 import '../admin/admin_reports_screen.dart';
 import '../admin/admin_resolution_screen.dart';
+import '../admin/admin_users_screen.dart';
 import '../shared/issue_detail_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
@@ -142,6 +143,13 @@ class _CampusFixShellState extends State<CampusFixShell> {
       showInBottomBar: true,
     ),
     _NavItem(
+      label: 'Users',
+      icon: Icons.group_outlined,
+      selectedIcon: Icons.group_rounded,
+      section: 'Management',
+      showInBottomBar: true,
+    ),
+    _NavItem(
       label: 'Profile',
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
@@ -245,6 +253,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
         final isDark = Theme.of(context).brightness == Brightness.dark;
 
         final isVerifiedAdmin = widget.controller.isVerifiedAdmin;
+        final isSuperAdmin = widget.controller.isSuperAdmin;
         final isInitialSessionLoading =
             !widget.controller.hasLoaded &&
             widget.controller.isLoading &&
@@ -347,6 +356,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                           controller: widget.controller,
                           onOpenQueue: () => _selectIndex(1),
                         ),
+                        AdminUsersScreen(controller: widget.controller),
                         ProfileScreen(
                           controller: widget.controller,
                           onBackToLanding: widget.onBackToLanding,
@@ -462,6 +472,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                       currentIndex: currentIndex,
                       role: widget.controller.role,
                       isVerifiedAdmin: isVerifiedAdmin,
+                      isSuperAdmin: isSuperAdmin,
                       isLoggingOut: _isLoggingOut,
                       onSelect: _selectIndex,
                       onBackToLanding: widget.onBackToLanding,
@@ -522,7 +533,9 @@ class _CampusFixShellState extends State<CampusFixShell> {
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Text(
-                          isAdmin ? 'Admin' : 'Student',
+                          isAdmin
+                              ? (isSuperAdmin ? 'SuperAdmin' : 'Admin')
+                              : 'Student',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
@@ -569,6 +582,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                     currentIndex: currentIndex,
                     role: widget.controller.role,
                     isVerifiedAdmin: isVerifiedAdmin,
+                    isSuperAdmin: isSuperAdmin,
                     isLoggingOut: _isLoggingOut,
                     onSelect: (idx) {
                       Navigator.of(context).pop();
@@ -629,6 +643,7 @@ class _Sidebar extends StatelessWidget {
     required this.currentIndex,
     required this.role,
     required this.isVerifiedAdmin,
+    required this.isSuperAdmin,
     required this.isLoggingOut,
     required this.onSelect,
     required this.onBackToLanding,
@@ -639,6 +654,7 @@ class _Sidebar extends StatelessWidget {
   final int currentIndex;
   final AppRole role;
   final bool isVerifiedAdmin;
+  final bool isSuperAdmin;
   final bool isLoggingOut;
   final ValueChanged<int> onSelect;
   final VoidCallback onBackToLanding;
@@ -657,6 +673,7 @@ class _Sidebar extends StatelessWidget {
             currentIndex: currentIndex,
             role: role,
             isVerifiedAdmin: isVerifiedAdmin,
+            isSuperAdmin: isSuperAdmin,
             isLoggingOut: isLoggingOut,
             onSelect: onSelect,
             onBackToLanding: onBackToLanding,
@@ -674,6 +691,7 @@ class _SidebarContent extends StatelessWidget {
     required this.currentIndex,
     required this.role,
     required this.isVerifiedAdmin,
+    required this.isSuperAdmin,
     required this.isLoggingOut,
     required this.onSelect,
     required this.onBackToLanding,
@@ -684,6 +702,7 @@ class _SidebarContent extends StatelessWidget {
   final int currentIndex;
   final AppRole role;
   final bool isVerifiedAdmin;
+  final bool isSuperAdmin;
   final bool isLoggingOut;
   final ValueChanged<int> onSelect;
   final VoidCallback onBackToLanding;
@@ -720,7 +739,9 @@ class _SidebarContent extends StatelessWidget {
               children: [
                 Icon(
                   isAdminMode
-                      ? Icons.admin_panel_settings_rounded
+                      ? (isSuperAdmin
+                            ? Icons.workspace_premium_rounded
+                            : Icons.admin_panel_settings_rounded)
                       : Icons.school_rounded,
                   size: 18,
                   color: isAdminMode ? scheme.secondary : scheme.primary,
@@ -728,7 +749,11 @@ class _SidebarContent extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isAdminMode ? 'Administrator Portal' : 'Student Portal',
+                    isAdminMode
+                        ? (isSuperAdmin
+                              ? 'SuperAdmin Portal'
+                              : 'Administrator Portal')
+                        : 'Student Portal',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: isAdminMode ? scheme.secondary : scheme.primary,
                       fontWeight: FontWeight.w700,

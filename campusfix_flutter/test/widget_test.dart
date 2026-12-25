@@ -648,4 +648,89 @@ void main() {
       expect(find.text('Campus Issue 21'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'SuperAdmin Users tab shows registered students and promotes student to Admin',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final superAdminId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000088',
+      );
+      final studentId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000001',
+      );
+      final superAdminProfile = CampusUserProfile(
+        authUserId: superAdminId,
+        fullName: 'Jeevesh Para',
+        email: 'jeeveshpara@gmail.com',
+        role: 'SUPER_ADMIN',
+        createdAt: DateTime.utc(2026, 12, 1),
+        isBlocked: false,
+      );
+
+      final gateway = FakeCampusIssueGateway(
+        profile: superAdminProfile,
+        initialUsers: [
+          superAdminProfile,
+          CampusUserProfile(
+            authUserId: studentId,
+            fullName: 'Aarav Patel',
+            email: 'aarav@campus.edu',
+            role: 'STUDENT',
+            createdAt: DateTime.utc(2026, 12, 2),
+            isBlocked: false,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MyApp(gateway: gateway, skipLanding: true),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('SuperAdmin Portal'), findsOneWidget);
+
+      await tester.tap(find.text('Users').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Users & Administrators'), findsOneWidget);
+      expect(find.text('Aarav Patel'), findsOneWidget);
+      expect(find.text('aarav@campus.edu'), findsOneWidget);
+      expect(find.text('Make Admin'), findsOneWidget);
+
+      await tester.tap(find.text('Make Admin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Assign Admin Role'), findsOneWidget);
+
+      await tester.tap(find.text('Confirm Admin'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aarav Patel is now Admin.'), findsOneWidget);
+      expect(find.text('Make SuperAdmin'), findsOneWidget);
+      expect(find.text('Make Student'), findsOneWidget);
+
+      // Promote Admin -> SuperAdmin
+      await tester.tap(find.text('Make SuperAdmin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Assign SuperAdmin Role'), findsOneWidget);
+      await tester.tap(find.text('Confirm SuperAdmin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aarav Patel is now SuperAdmin.'), findsOneWidget);
+
+      // Demote SuperAdmin -> Student directly
+      await tester.tap(find.text('Make Student'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demote Student Role'), findsOneWidget);
+      await tester.tap(find.text('Confirm Student'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aarav Patel is now Student.'), findsOneWidget);
+      expect(find.text('Make Admin'), findsOneWidget);
+    },
+  );
 }

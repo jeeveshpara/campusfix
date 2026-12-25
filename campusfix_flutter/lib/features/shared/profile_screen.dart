@@ -137,7 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? profile!.email!.trim()
         : 'Not signed in';
     final roleLabel = profile != null
-        ? 'Verified Role: ${profile.role}'
+        ? 'Verified Role: ${profile.role == 'SUPER_ADMIN' ? 'SuperAdmin' : profile.role}'
         : (isAdmin ? 'Admin View (Unauthenticated)' : 'Guest Session');
 
     return Center(

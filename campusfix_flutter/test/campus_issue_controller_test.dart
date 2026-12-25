@@ -10,6 +10,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
   FakeCampusIssueGateway({
     List<CampusIssue>? initialIssues,
     Map<int, List<ComplaintStatusHistory>>? historyByIssueId,
+    List<CampusUserProfile>? initialUsers,
     this.profile,
     this.shouldFailList = false,
     this.shouldFailCreate = false,
@@ -19,16 +20,47 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
        _historyByIssueId = {
          for (final entry in (historyByIssueId ?? const {}).entries)
            entry.key: List<ComplaintStatusHistory>.from(entry.value),
-       };
+       },
+       _users = List<CampusUserProfile>.from(
+         initialUsers ??
+             [
+               CampusUserProfile(
+                 authUserId: UuidValue.fromString(
+                   '01900000-0000-7000-8000-000000000099',
+                 ),
+                 fullName: 'Ops Admin',
+                 email: 'admin@campus.edu',
+                 role: 'ADMIN',
+                 createdAt: DateTime.utc(2026, 12, 1),
+                 isBlocked: false,
+               ),
+               CampusUserProfile(
+                 authUserId: UuidValue.fromString(
+                   '01900000-0000-7000-8000-000000000001',
+                 ),
+                 fullName: 'Aarav Patel',
+                 email: 'aarav@campus.edu',
+                 role: 'STUDENT',
+                 createdAt: DateTime.utc(2026, 12, 2),
+                 isBlocked: false,
+               ),
+             ],
+       );
 
   final List<CampusIssue> _issues;
   final Map<int, List<ComplaintStatusHistory>> _historyByIssueId;
+  final List<CampusUserProfile> _users;
   CampusUserProfile? profile;
   bool shouldFailList;
   bool shouldFailCreate;
   bool unauthorized;
   Set<int> forbiddenDetailIds;
   int _nextId = 100;
+
+  static bool _isAdminRole(String? role) {
+    final normalized = role?.toUpperCase();
+    return normalized == 'ADMIN' || normalized == 'SUPER_ADMIN';
+  }
 
   @override
   Future<List<CampusIssue>> listIssues() async {
@@ -53,7 +85,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
   }) async {
     final all = await listIssues();
     final viewer = profile;
-    if (viewer == null || viewer.role.toUpperCase() == 'ADMIN') {
+    if (viewer == null || _isAdminRole(viewer.role)) {
       return all;
     }
     return all
@@ -148,7 +180,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
     int limit = 20,
     int offset = 0,
   }) async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -211,7 +243,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
 
   @override
   Future<CampusIssueStats> getAdminStats() async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -242,29 +274,87 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
 
   @override
   Future<List<CampusUserProfile>> listAdmins() async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
       );
     }
-    return [
-      CampusUserProfile(
-        authUserId: UuidValue.fromString(
-          '01900000-0000-7000-8000-000000000099',
-        ),
-        fullName: 'Ops Admin',
-        email: 'admin@campus.edu',
-        role: 'ADMIN',
-        createdAt: DateTime.utc(2026, 12, 1),
-        isBlocked: false,
-      ),
-    ];
+    return _users.where((u) => _isAdminRole(u.role)).toList();
+  }
+
+  @override
+  Future<List<CampusUserProfile>> listUsers({
+    String? role,
+    String? query,
+  }) async {
+    if (!_isAdminRole(profile?.role)) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Administrator privileges are required for this action.',
+      );
+    }
+    final normalizedRole = role?.trim().toUpperCase();
+    final q = query?.trim().toLowerCase();
+    return _users.where((user) {
+      if (normalizedRole != null &&
+          normalizedRole.isNotEmpty &&
+          user.role.toUpperCase() != normalizedRole) {
+        return false;
+      }
+      if (q != null && q.isNotEmpty) {
+        final nameMatch = user.fullName?.toLowerCase().contains(q) ?? false;
+        final emailMatch = user.email?.toLowerCase().contains(q) ?? false;
+        if (!nameMatch && !emailMatch) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<CampusUserProfile> setUserRole(
+    UuidValue targetAuthUserId,
+    String role,
+  ) async {
+    if (!_isAdminRole(profile?.role)) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Administrator privileges are required for this action.',
+      );
+    }
+    final normalized = role.trim().toUpperCase();
+    final isSuper = profile?.role.toUpperCase() == 'SUPER_ADMIN';
+    final idx = _users.indexWhere((u) => u.authUserId == targetAuthUserId);
+    if (idx == -1) {
+      throw CampusIssueException(
+        code: 'not_found',
+        message: 'Target user account was not found.',
+      );
+    }
+    final current = _users[idx];
+    if (!isSuper &&
+        (normalized == 'SUPER_ADMIN' ||
+            current.role.toUpperCase() == 'SUPER_ADMIN')) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'SuperAdmin privileges are required.',
+      );
+    }
+    final updated = CampusUserProfile(
+      authUserId: current.authUserId,
+      fullName: current.fullName,
+      email: current.email,
+      role: normalized,
+      createdAt: current.createdAt,
+      isBlocked: current.isBlocked,
+    );
+    _users[idx] = updated;
+    return updated;
   }
 
   @override
   Future<CampusIssue> assignIssue(int id, UuidValue? adminId) async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -299,7 +389,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
     String newStatus, {
     String? remarks,
   }) async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -338,7 +428,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
 
   @override
   Future<CampusIssue> addIssueRemark(int id, String remark) async {
-    if (profile?.role.toUpperCase() != 'ADMIN') {
+    if (!_isAdminRole(profile?.role)) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'Administrator privileges are required for this action.',
@@ -895,6 +985,78 @@ void main() {
         location: 'Library',
       );
       expect(created, isNotNull);
+    },
+  );
+
+  test(
+    'SuperAdmin loads registered users and promotes student to Admin',
+    () async {
+      final superAdminId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000088',
+      );
+      final studentId = UuidValue.fromString(
+        '01900000-0000-7000-8000-000000000001',
+      );
+      final gateway = FakeCampusIssueGateway(
+        profile: CampusUserProfile(
+          authUserId: superAdminId,
+          fullName: 'Jeevesh Para',
+          email: 'jeeveshpara@gmail.com',
+          role: 'SUPER_ADMIN',
+          createdAt: DateTime.utc(2026, 12, 1),
+          isBlocked: false,
+        ),
+        initialUsers: [
+          CampusUserProfile(
+            authUserId: superAdminId,
+            fullName: 'Jeevesh Para',
+            email: 'jeeveshpara@gmail.com',
+            role: 'SUPER_ADMIN',
+            createdAt: DateTime.utc(2026, 12, 1),
+            isBlocked: false,
+          ),
+          CampusUserProfile(
+            authUserId: studentId,
+            fullName: 'Aarav Patel',
+            email: 'aarav@campus.edu',
+            role: 'STUDENT',
+            createdAt: DateTime.utc(2026, 12, 2),
+            isBlocked: false,
+          ),
+        ],
+      );
+      final controller = CampusIssueController(gateway: gateway);
+      await controller.loadIssues();
+
+      expect(controller.isVerifiedAdmin, isTrue);
+      expect(controller.isSuperAdmin, isTrue);
+      expect(controller.adminUsers, hasLength(2));
+      expect(controller.admins, hasLength(1));
+
+      final promoted = await controller.assignUserRole(studentId, 'ADMIN');
+      expect(promoted.role, 'ADMIN');
+      expect(controller.admins, hasLength(2));
+
+      final promotedSuper = await controller.assignUserRole(
+        studentId,
+        'SUPER_ADMIN',
+      );
+      expect(promotedSuper.role, 'SUPER_ADMIN');
+      expect(controller.admins, hasLength(2));
+
+      final demotedAdmin = await controller.assignUserRole(studentId, 'ADMIN');
+      expect(demotedAdmin.role, 'ADMIN');
+
+      controller.setAdminAssignmentFilter(assignedAdminId: studentId);
+      expect(controller.adminAssignedFilter, studentId);
+
+      final demotedStudent = await controller.assignUserRole(
+        studentId,
+        'STUDENT',
+      );
+      expect(demotedStudent.role, 'STUDENT');
+      expect(controller.admins, hasLength(1));
+      expect(controller.adminAssignedFilter, isNull);
     },
   );
 }

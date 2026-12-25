@@ -66,12 +66,15 @@ class CampusIssueController extends ChangeNotifier {
   CampusIssueStats? _adminStats;
   List<CampusIssue> _recentAdminIssues = const [];
   List<CampusUserProfile> _admins = const [];
+  List<CampusUserProfile> _adminUsers = const [];
   bool _isLoadingAdmin = false;
+  bool _isLoadingUsers = false;
   bool _isMutatingAdmin = false;
   bool _adminOnlyUnassigned = false;
   UuidValue? _adminAssignedFilter;
   int _adminOffset = 0;
   String? _adminErrorMessage;
+  String? _usersErrorMessage;
   AdminIssuePage? _resolutionPage;
   AdminQueueView _resolutionView = AdminQueueView.open;
   bool _isLoadingResolution = false;
@@ -101,17 +104,25 @@ class CampusIssueController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   // Verified server-backed role check (never trusts local UI toggles alone).
-  bool get isVerifiedAdmin => _currentProfile?.role.toUpperCase() == 'ADMIN';
+  bool get isVerifiedAdmin {
+    final role = _currentProfile?.role.toUpperCase();
+    return role == 'ADMIN' || role == 'SUPER_ADMIN';
+  }
+
+  bool get isSuperAdmin => _currentProfile?.role.toUpperCase() == 'SUPER_ADMIN';
   AdminIssuePage? get adminPage => _adminPage;
   CampusIssueStats? get adminStats => _adminStats;
   List<CampusIssue> get recentAdminIssues => _recentAdminIssues;
   List<CampusUserProfile> get admins => List.unmodifiable(_admins);
+  List<CampusUserProfile> get adminUsers => List.unmodifiable(_adminUsers);
   bool get isLoadingAdmin => _isLoadingAdmin;
+  bool get isLoadingUsers => _isLoadingUsers;
   bool get isMutatingAdmin => _isMutatingAdmin;
   bool get adminOnlyUnassigned => _adminOnlyUnassigned;
   UuidValue? get adminAssignedFilter => _adminAssignedFilter;
   int get adminOffset => _adminOffset;
   String? get adminErrorMessage => _adminErrorMessage;
+  String? get usersErrorMessage => _usersErrorMessage;
   AdminIssuePage? get resolutionPage => _resolutionPage;
   AdminQueueView get resolutionView => _resolutionView;
   bool get isLoadingResolution => _isLoadingResolution;
@@ -424,6 +435,7 @@ class CampusIssueController extends ChangeNotifier {
       _adminStats = null;
       _adminPage = null;
       _admins = const [];
+      _adminUsers = const [];
       _adminErrorMessage = 'Administrator privileges are required.';
       notifyListeners();
       return;
@@ -452,6 +464,7 @@ class CampusIssueController extends ChangeNotifier {
           offset: _adminOffset,
         ),
         _gateway.listAllDetailed(limit: 4),
+        _gateway.listUsers(),
       ]);
 
       _adminStats = results[0] as CampusIssueStats;
@@ -460,7 +473,9 @@ class CampusIssueController extends ChangeNotifier {
       _recentAdminIssues = (results[3] as AdminIssuePage).items
           .map((row) => row.issue)
           .toList();
+      _adminUsers = results[4] as List<CampusUserProfile>;
       _adminErrorMessage = null;
+      _usersErrorMessage = null;
       if (_resolutionPage != null) {
         await loadResolutionPage(offset: _resolutionPage!.offset);
       }
@@ -569,9 +584,6 @@ class CampusIssueController extends ChangeNotifier {
         _replaceIssueLocally(updated);
       }
       await loadAdminData(showLoading: false);
-      if (_resolutionPage != null) {
-        await loadResolutionPage(offset: _resolutionPage!.offset);
-      }
     } finally {
       _isMutatingAdmin = false;
       notifyListeners();
@@ -592,9 +604,6 @@ class CampusIssueController extends ChangeNotifier {
       final updated = await _gateway.assignIssue(id, adminId);
       _replaceIssueLocally(updated);
       await loadAdminData(showLoading: false);
-      if (_resolutionPage != null) {
-        await loadResolutionPage(offset: _resolutionPage!.offset);
-      }
       return updated;
     } finally {
       _isMutatingAdmin = false;
@@ -631,9 +640,6 @@ class CampusIssueController extends ChangeNotifier {
       );
       _replaceIssueLocally(updated);
       await loadAdminData(showLoading: false);
-      if (_resolutionPage != null) {
-        await loadResolutionPage(offset: _resolutionPage!.offset);
-      }
       return updated;
     } finally {
       _isMutatingAdmin = false;
@@ -655,9 +661,6 @@ class CampusIssueController extends ChangeNotifier {
       final updated = await _gateway.addIssueRemark(id, remark);
       _replaceIssueLocally(updated);
       await loadAdminData(showLoading: false);
-      if (_resolutionPage != null) {
-        await loadResolutionPage(offset: _resolutionPage!.offset);
-      }
       return updated;
     } finally {
       _isMutatingAdmin = false;
@@ -887,6 +890,71 @@ class CampusIssueController extends ChangeNotifier {
     }
   }
 
+  /// Loads all registered users (students, admins, superadmins) for the
+  /// Admin Users directory.
+  Future<void> loadAdminUsers({bool showLoading = true}) async {
+    if (!isVerifiedAdmin) {
+      _adminUsers = const [];
+      _usersErrorMessage = 'Administrator privileges are required.';
+      notifyListeners();
+      return;
+    }
+
+    if (showLoading) {
+      _isLoadingUsers = true;
+      _usersErrorMessage = null;
+      notifyListeners();
+    }
+
+    try {
+      final results = await Future.wait([
+        _gateway.listUsers(),
+        _gateway.listAdmins(),
+      ]);
+      _adminUsers = results[0];
+      _admins = results[1];
+      if (_adminAssignedFilter != null &&
+          !_admins.any((a) => a.authUserId == _adminAssignedFilter)) {
+        _adminAssignedFilter = null;
+      }
+      _usersErrorMessage = null;
+    } on CampusIssueException catch (error) {
+      _usersErrorMessage = error.message;
+    } catch (error) {
+      _usersErrorMessage = _friendlyError(
+        error,
+        fallback: 'Unable to load registered users. Please try again.',
+      );
+    } finally {
+      _isLoadingUsers = false;
+      notifyListeners();
+    }
+  }
+
+  /// Updates a user's role (`STUDENT`, `ADMIN`, or `SUPER_ADMIN`) on the
+  /// backend and refreshes the Admin user & assignee lists.
+  Future<CampusUserProfile> assignUserRole(
+    UuidValue targetAuthUserId,
+    String role,
+  ) async {
+    if (!isVerifiedAdmin) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Administrator privileges are required.',
+      );
+    }
+    _isMutatingAdmin = true;
+    notifyListeners();
+    try {
+      final updated = await _gateway.setUserRole(targetAuthUserId, role);
+      await loadAdminUsers(showLoading: false);
+      return updated;
+    } finally {
+      _isMutatingAdmin = false;
+      notifyListeners();
+    }
+  }
+
   /// Updates the cached authenticated profile after a profile edit.
   void updateCurrentProfile(CampusUserProfile profile) {
     _currentProfile = profile;
@@ -910,12 +978,15 @@ class CampusIssueController extends ChangeNotifier {
     _adminStats = null;
     _recentAdminIssues = const [];
     _admins = const [];
+    _adminUsers = const [];
     _isLoadingAdmin = false;
+    _isLoadingUsers = false;
     _isMutatingAdmin = false;
     _adminOnlyUnassigned = false;
     _adminAssignedFilter = null;
     _adminOffset = 0;
     _adminErrorMessage = null;
+    _usersErrorMessage = null;
     _resolutionPage = null;
     _resolutionView = AdminQueueView.open;
     _isLoadingResolution = false;
