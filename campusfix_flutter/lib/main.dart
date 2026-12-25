@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Serverpod's Flutter packages still build on package:flutter/material.dart.
 // ignore: deprecated_member_use
 import 'package:flutter/foundation.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
+import 'auth/persistent_auth_storage.dart';
 import 'client.dart';
 import 'core/constants/issue_constants.dart';
 import 'core/theme/app_theme.dart';
@@ -60,19 +63,26 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  static const _themeStorageKey = 'campusfix.theme_mode';
+
   late final CampusIssueController _controller;
   late final CampusAuthGateway _authGateway;
+  final SecureKeyValueStorage _preferencesStorage = SecureKeyValueStorage();
   late bool _showLanding;
   late _LandingRoute _landingRoute;
   String? _campusSlug;
   int _initialStudentIndex = 0;
   ThemeMode _themeMode = ThemeMode.system;
+  Color? _campusSeedColor;
+  bool _isStaffCache = false;
 
   @override
   void initState() {
     super.initState();
     _controller = CampusIssueController(gateway: widget.gateway);
+    _controller.addListener(_onControllerHeaderChange);
     _authGateway = widget.authGateway ?? ServerpodAuthGateway();
+    _loadSavedThemeMode();
     final rawPath = widget.initialRoutePath ?? (kIsWeb ? Uri.base.path : '');
     final segments = rawPath
         .split('/')
@@ -82,7 +92,7 @@ class _MyAppState extends State<MyApp> {
     var routeSegment = segments.join('/');
     if (segments.length >= 2 && segments.first == 'c') {
       _campusSlug = segments[1];
-      routeSegment = segments.length >= 3 ? segments[2] : '';
+      routeSegment = segments.length >= 3 ? segments.sublist(2).join('/') : '';
     }
 
     if (widget.initialAdminPortal == true ||
@@ -111,36 +121,55 @@ class _MyAppState extends State<MyApp> {
     _showLanding =
         forcePublicDirectory ||
         (!widget.skipLanding && !_authGateway.isAuthenticated);
-    if (!_showLanding && _authGateway.isAuthenticated) {
+    if (_campusSlug != null && _campusSlug!.isNotEmpty) {
+      unawaited(_controller.resolveActiveCampus(slug: _campusSlug));
+    }
+    if (_authGateway.isAuthenticated) {
       _syncRoleAfterSessionRestore();
-    } else if (_showLanding && _landingRoute != _LandingRoute.home) {
+    }
+    if (_showLanding && _landingRoute != _LandingRoute.home) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _updateWebUrl(_pathForLandingRoute(_landingRoute), replace: true);
       });
+    } else if (!_showLanding &&
+        _authGateway.isAuthenticated &&
+        !forcePublicDirectory) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _updateWebUrl('/', replace: true);
+      });
     }
   }
 
-  String _pathForLandingRoute(_LandingRoute route) {
-    if (route == _LandingRoute.collegesDirectory) return '/colleges';
-    if (route == _LandingRoute.collegeRegister) return '/college/register';
-    final base = switch (route) {
-      _LandingRoute.home => '/',
-      _LandingRoute.studentLogin => '/login',
-      _LandingRoute.register => '/register',
-      _LandingRoute.forgotPassword => '/forgot-password',
-      _LandingRoute.adminLogin => '/admin',
-      _LandingRoute.collegesDirectory => '/colleges',
-      _LandingRoute.collegeRegister => '/college/register',
+  Future<void> _loadSavedThemeMode() async {
+    final saved = await _preferencesStorage.get(_themeStorageKey);
+    if (!mounted || saved == null) return;
+    final parsed = switch (saved) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
     };
-    final slug = _campusSlug;
-    if (slug == null || slug.isEmpty) return base;
-    return base == '/' ? '/c/$slug' : '/c/$slug$base';
+    if (parsed != _themeMode) {
+      setState(() => _themeMode = parsed);
+    }
   }
 
   void _openCampusFromDirectory(String slug, _LandingRoute route) {
     final normalized = slug.trim().toLowerCase();
     _campusSlug = normalized.isEmpty ? null : normalized;
+    if (_campusSlug != null) {
+      unawaited(_controller.resolveActiveCampus(slug: _campusSlug));
+    }
+    if (_authGateway.isAuthenticated &&
+        route == _LandingRoute.studentLogin &&
+        _controller.currentProfile?.organizationSlug?.toLowerCase() ==
+            _campusSlug) {
+      _enterWorkspace(
+        _controller.isOperationsStaff ? AppRole.admin : AppRole.student,
+      );
+      return;
+    }
     _setLandingRoute(route);
   }
 
@@ -161,18 +190,51 @@ class _MyAppState extends State<MyApp> {
 
   void _backToHomeFromAuth() => _setLandingRoute(_LandingRoute.home);
 
+  String _pathForLandingRoute(_LandingRoute route) {
+    if (route == _LandingRoute.collegesDirectory) return '/colleges';
+    if (route == _LandingRoute.collegeRegister) return '/college/register';
+    final base = switch (route) {
+      _LandingRoute.home => '/',
+      _LandingRoute.studentLogin => '/login',
+      _LandingRoute.register => '/register',
+      _LandingRoute.forgotPassword => '/forgot-password',
+      _LandingRoute.adminLogin => '/admin',
+      _LandingRoute.collegesDirectory => '/colleges',
+      _LandingRoute.collegeRegister => '/college/register',
+    };
+    final slug = _campusSlug;
+    if (slug == null || slug.isEmpty) return base;
+    return base == '/' ? '/c/$slug' : '/c/$slug$base';
+  }
+
   Future<void> _syncRoleAfterSessionRestore() async {
     await _controller.loadIssues(targetRoleWhenVerified: AppRole.admin);
     if (!mounted) return;
     if (_controller.isUnauthorized) {
       await _authGateway.logout();
+      _controller.clearSession();
       if (!mounted) return;
       setState(() => _showLanding = true);
     }
   }
 
+  void _onControllerHeaderChange() {
+    if (!mounted) return;
+    final nextColor = AppTheme.parseHexColor(
+      _controller.activeCampus?.primaryColorHex,
+    );
+    final nextStaff = _controller.isOperationsStaff;
+    if (nextColor != _campusSeedColor || nextStaff != _isStaffCache) {
+      setState(() {
+        _campusSeedColor = nextColor;
+        _isStaffCache = nextStaff;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_onControllerHeaderChange);
     _controller.dispose();
     super.dispose();
   }
@@ -181,11 +243,12 @@ class _MyAppState extends State<MyApp> {
     AppRole requestedRole, {
     bool openSubmit = false,
   }) async {
+    _controller.stopRealtimeUpdates();
     await _controller.loadIssues(targetRoleWhenVerified: requestedRole);
     if (!mounted) return;
     _updateWebUrl('/', replace: true);
     setState(() {
-      _initialStudentIndex = openSubmit && requestedRole == AppRole.student
+      _initialStudentIndex = openSubmit && !_controller.isOperationsStaff
           ? 1
           : 0;
       _landingRoute = _LandingRoute.home;
@@ -194,11 +257,13 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _enterWorkspace(AppRole role, {int studentIndex = 0}) {
-    final targetRole = role == AppRole.admin ? AppRole.admin : AppRole.student;
+    final targetRole = (role == AppRole.admin || _controller.isOperationsStaff)
+        ? AppRole.admin
+        : AppRole.student;
     _controller.setRole(targetRole);
     _updateWebUrl('/', replace: true);
     setState(() {
-      _initialStudentIndex = studentIndex;
+      _initialStudentIndex = targetRole == AppRole.student ? studentIndex : 0;
       _landingRoute = _LandingRoute.home;
       _showLanding = false;
     });
@@ -213,6 +278,7 @@ class _MyAppState extends State<MyApp> {
     await _authGateway.logout(allDevices: allDevices);
     _controller.clearSession();
     if (!mounted) return;
+    _campusSlug = null;
     _updateWebUrl('/', replace: true);
     setState(() {
       _initialStudentIndex = 0;
@@ -222,6 +288,7 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _backToLanding() {
+    _campusSlug = null;
     _updateWebUrl('/', replace: true);
     setState(() {
       _initialStudentIndex = 0;
@@ -232,14 +299,19 @@ class _MyAppState extends State<MyApp> {
 
   void _setThemeMode(ThemeMode mode) {
     setState(() => _themeMode = mode);
+    unawaited(
+      _preferencesStorage.set(_themeStorageKey, switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      }),
+    );
   }
 
   void _toggleThemeQuick() {
-    setState(() {
-      _themeMode = _themeMode == ThemeMode.dark
-          ? ThemeMode.light
-          : ThemeMode.dark;
-    });
+    _setThemeMode(
+      _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+    );
   }
 
   @override
@@ -249,8 +321,8 @@ class _MyAppState extends State<MyApp> {
     return MaterialApp(
       title: 'CampusFix',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(seedColorOverride: _campusSeedColor),
+      darkTheme: AppTheme.dark(seedColorOverride: _campusSeedColor),
       themeMode: _themeMode,
       home: _showLanding
           ? switch (_landingRoute) {
@@ -286,10 +358,14 @@ class _MyAppState extends State<MyApp> {
                 authGateway: _authGateway,
                 onOpenCollegeRegister: () =>
                     _setLandingRoute(_LandingRoute.collegeRegister),
-                onOpenCampusPortal: (slug) =>
-                    _openCampusFromDirectory(slug, _LandingRoute.studentLogin),
-                onOpenCampusStudentRegister: (slug) =>
-                    _openCampusFromDirectory(slug, _LandingRoute.register),
+                onOpenCampusPortal: (slug) => _openCampusFromDirectory(
+                  slug,
+                  _LandingRoute.studentLogin,
+                ),
+                onOpenCampusStudentRegister: (slug) => _openCampusFromDirectory(
+                  slug,
+                  _LandingRoute.register,
+                ),
                 onBackToHome: _backToHomeFromAuth,
               ),
               _LandingRoute.collegeRegister => CollegeRegisterScreen(
@@ -303,10 +379,17 @@ class _MyAppState extends State<MyApp> {
                 authGateway: _authGateway,
                 isAuthenticated: _authGateway.isAuthenticated,
                 isVerifiedAdmin: _controller.isVerifiedAdmin,
+                isOperationsStaff: _controller.isOperationsStaff,
+                activeCampus: _controller.activeCampus,
                 onAuthenticated: _handleAuthenticated,
                 onEnterWorkspace: (role) => _enterWorkspace(role),
                 onOpenSubmitIssue: () =>
                     _enterWorkspace(AppRole.student, studentIndex: 1),
+                onOpenStudentLogin: () =>
+                    _setLandingRoute(_LandingRoute.studentLogin),
+                onOpenRegister: () => _setLandingRoute(_LandingRoute.register),
+                onOpenAdminLogin: () =>
+                    _setLandingRoute(_LandingRoute.adminLogin),
                 onOpenCollegesDirectory: () =>
                     _setLandingRoute(_LandingRoute.collegesDirectory),
                 onOpenCollegeRegister: () =>

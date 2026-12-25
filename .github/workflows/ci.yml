@@ -106,6 +106,8 @@ jobs:
       - name: Install workspace dependencies
         run: flutter pub get
 
-      - name: Verify Android APK build
+      - name: Verify Android APK debug and release builds
         working-directory: campusfix_flutter
-        run: flutter build apk --debug --no-pub
+        run: |
+          flutter build apk --debug --no-pub
+          flutter build apk --release --no-pub

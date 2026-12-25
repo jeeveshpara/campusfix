@@ -159,18 +159,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isNarrow = constraints.maxWidth < 560;
+                    final isTechnician = widget.controller.isTechnician;
                     final avatar = CircleAvatar(
                       radius: 34,
                       backgroundColor: isVerifiedAdmin
                           ? scheme.secondaryContainer
+                          : isTechnician
+                          ? scheme.tertiaryContainer
                           : scheme.primaryContainer,
                       child: Icon(
                         isVerifiedAdmin
                             ? Icons.admin_panel_settings_rounded
+                            : isTechnician
+                            ? Icons.engineering_rounded
                             : Icons.school_rounded,
                         size: 32,
                         color: isVerifiedAdmin
                             ? scheme.secondary
+                            : isTechnician
+                            ? scheme.tertiary
                             : scheme.primary,
                       ),
                     );
@@ -201,11 +208,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               avatar: Icon(
                                 isVerifiedAdmin
                                     ? Icons.verified_user_outlined
+                                    : isTechnician
+                                    ? Icons.engineering_outlined
                                     : Icons.person_outline_rounded,
                                 size: 16,
                               ),
                               label: Text(roleLabel),
                             ),
+                            if (profile?.departmentName?.trim().isNotEmpty ??
+                                false)
+                              Chip(
+                                avatar: const Icon(
+                                  Icons.apartment_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(profile!.departmentName!.trim()),
+                              ),
+                            if (profile?.organizationSlug?.trim().isNotEmpty ??
+                                false)
+                              Chip(
+                                avatar: const Icon(
+                                  Icons.school_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  profile!.organizationName
+                                              ?.trim()
+                                              .isNotEmpty ??
+                                          false
+                                      ? '${profile.organizationName!} (/c/${profile.organizationSlug!})'
+                                      : '/c/${profile.organizationSlug!}',
+                                ),
+                              ),
                             if (profile != null && widget.onUpdateName != null)
                               ActionChip(
                                 avatar: const Icon(

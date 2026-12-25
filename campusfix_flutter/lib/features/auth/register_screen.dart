@@ -55,6 +55,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _loadCampuses();
   }
 
+  @override
+  void didUpdateWidget(covariant RegisterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialCampusSlug != widget.initialCampusSlug &&
+        _campuses.isNotEmpty) {
+      final preferredSlug = widget.initialCampusSlug?.trim().toLowerCase();
+      final matched = preferredSlug != null && preferredSlug.isNotEmpty
+          ? _campuses
+                .where((c) => c.slug.toLowerCase() == preferredSlug)
+                .firstOrNull
+          : _campuses.first;
+      if (matched != null && matched.slug != _selectedCampus?.slug) {
+        setState(() => _selectedCampus = matched);
+      }
+    }
+  }
+
   Future<void> _loadCampuses() async {
     try {
       final list = await widget.authGateway.listActiveCampuses();
@@ -278,7 +295,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       if (_campuses.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
-                          key: const ValueKey('register-campus-dropdown'),
+                          key: ValueKey(
+                            'register-campus-dropdown-${_selectedCampus?.slug}',
+                          ),
                           initialValue: _selectedCampus?.slug,
                           isExpanded: true,
                           decoration: const InputDecoration(

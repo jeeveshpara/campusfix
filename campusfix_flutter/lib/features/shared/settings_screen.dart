@@ -229,9 +229,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SwitchListTile(
                           key: const ValueKey('pref-push-switch'),
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Mobile / Web push alerts (FCM)'),
+                          title: const Text('Push alerts preference (FCM)'),
                           subtitle: const Text(
-                            'Deliver push notifications when registered with Firebase Cloud Messaging.',
+                            'Opt in to push alerts once a Firebase messaging token is registered; live WebSocket alerts remain active.',
                           ),
                           value: pushEnabled,
                           onChanged: busy

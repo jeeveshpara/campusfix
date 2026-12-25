@@ -1274,6 +1274,8 @@ class HomeFooterSection extends StatelessWidget {
     this.isAuthenticated = false,
     this.isVerifiedAdmin = false,
     this.onLogoutTap,
+    this.onCollegesTap,
+    this.onRegisterCollegeTap,
   });
 
   final VoidCallback onHomeTap;
@@ -1285,6 +1287,8 @@ class HomeFooterSection extends StatelessWidget {
   final bool isAuthenticated;
   final bool isVerifiedAdmin;
   final VoidCallback? onLogoutTap;
+  final VoidCallback? onCollegesTap;
+  final VoidCallback? onRegisterCollegeTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1351,6 +1355,10 @@ class HomeFooterSection extends StatelessWidget {
                         ('Features', onFeaturesTap),
                         ('How It Works', onHowItWorksTap),
                         ('About', onAboutTap),
+                        if (onCollegesTap != null)
+                          ('Connected Colleges', onCollegesTap!),
+                        if (onRegisterCollegeTap != null)
+                          ('Register Your College', onRegisterCollegeTap!),
                       ],
                     );
 

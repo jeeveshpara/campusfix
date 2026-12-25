@@ -86,7 +86,7 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
       throw CampusIssueException(
         code: 'validation_error',
         message:
-            'This email is already registered on CampusFix. Use a dedicated college administrator email.',
+            'Unable to start college onboarding with this email address. Please use a dedicated institutional administrator email.',
       );
     }
 
@@ -165,10 +165,7 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
     );
 
     final now = DateTime.now().toUtc();
-    final cleanBuildings = (buildings ?? const <String>[])
-        .map((b) => b.trim())
-        .where((b) => b.isNotEmpty)
-        .toList();
+    final cleanBuildings = TenantService.normalizeStringList(buildings);
 
     final createdOrg = await Organization.db.insertRow(
       session,
@@ -220,6 +217,12 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
       scopes: nextScopes,
     );
     final effectiveRole = resolveRoleFromScopes(nextScopes);
+    await OrganizationMember.db.deleteWhere(
+      session,
+      where: (t) =>
+          t.authUserId.equals(authSuccess.authUserId) &
+          t.organizationId.notEquals(createdOrg.id!),
+    );
     await TenantService.upsertMembership(
       session,
       organizationId: createdOrg.id!,
@@ -238,6 +241,10 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
     );
 
     if (verifiedEmail != null && verifiedEmail.isNotEmpty) {
+      await AuthServices.instance.tokenManager.revokeAllTokens(
+        session,
+        authUserId: authSuccess.authUserId,
+      );
       return super.login(
         session,
         email: verifiedEmail,
@@ -267,9 +274,13 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
         : null;
 
     if (pendingOrgId != null) {
-      final org =
-          await Organization.db.findById(session, pendingOrgId) ??
-          await TenantService.ensureDefaultOrganization(session);
+      final candidateOrg = await Organization.db.findById(
+        session,
+        pendingOrgId,
+      );
+      final org = (candidateOrg != null && candidateOrg.isActive)
+          ? candidateOrg
+          : await TenantService.ensureDefaultOrganization(session);
       var effectiveAuth = authSuccess;
       if (email != null && TenantService.isTenantAllowlistedAdmin(org, email)) {
         final promoted = await ensureAllowlistedAdminScopes(
@@ -281,6 +292,10 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
           ),
         );
         if (promoted) {
+          await AuthServices.instance.tokenManager.revokeAllTokens(
+            session,
+            authUserId: authSuccess.authUserId,
+          );
           effectiveAuth = await super.login(
             session,
             email: email,
@@ -310,14 +325,34 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
     required String email,
     required String password,
   }) async {
+    final cleanEmail = email.trim().toLowerCase();
     final allowlist = resolveAdminEmailAllowlist(session.serverpod);
     final superAdminAllowlist = resolveSuperAdminEmailAllowlist(
       session.serverpod,
     );
+
+    final preAccount = await AuthServices.instance.emailIdp.admin.findAccount(
+      session,
+      email: cleanEmail,
+    );
+    var combinedAdminAllowlist = allowlist;
+    if (preAccount != null) {
+      final targetResolved = await TenantService.resolveTargetUserMembership(
+        session,
+        preAccount.authUserId,
+      );
+      if (TenantService.isTenantAllowlistedAdmin(
+        targetResolved.organization,
+        cleanEmail,
+      )) {
+        combinedAdminAllowlist = {...allowlist, cleanEmail};
+      }
+    }
+
     await ensureAllowlistedAdminScopes(
       session,
-      email: email,
-      adminEmailAllowlist: allowlist,
+      email: cleanEmail,
+      adminEmailAllowlist: combinedAdminAllowlist,
       superAdminEmailAllowlist: superAdminAllowlist,
     );
 
@@ -327,29 +362,10 @@ class EmailIdpEndpoint extends EmailIdpBaseEndpoint {
       password: password,
     );
 
-    // Ensure caller membership exists and promote if listed in campus adminEmailsJson.
-    final membership = await TenantService.requireCallerMembership(
+    await TenantService.requireCallerMembership(
       session,
       authSuccess.authUserId,
     );
-    if (TenantService.isTenantAllowlistedAdmin(
-      membership.organization,
-      email,
-    )) {
-      final promoted = await ensureAllowlistedAdminScopes(
-        session,
-        email: email,
-        adminEmailAllowlist: {email.trim().toLowerCase()},
-        superAdminEmailAllowlist: superAdminAllowlist,
-      );
-      if (promoted) {
-        return super.login(
-          session,
-          email: email,
-          password: password,
-        );
-      }
-    }
     return authSuccess;
   }
 }

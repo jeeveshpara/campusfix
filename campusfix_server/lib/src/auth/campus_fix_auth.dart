@@ -92,6 +92,58 @@ bool isSessionSuperAdmin(Session session) {
   return auth.scopes.contains(CampusFixScopes.superAdmin);
 }
 
+final Map<UuidValue, ({bool blocked, DateTime expiresAt})> _blockedUserCache =
+    <UuidValue, ({bool blocked, DateTime expiresAt})>{};
+
+/// Updates the short-TTL blocked-user cache immediately after `setUserBlocked`.
+void setBlockedUserCache(UuidValue authUserId, bool blocked) {
+  final now = DateTime.now().toUtc();
+  _blockedUserCache.removeWhere((_, entry) => now.isAfter(entry.expiresAt));
+  _blockedUserCache[authUserId] = (
+    blocked: blocked,
+    expiresAt: now.add(const Duration(seconds: 5)),
+  );
+}
+
+/// Clears the cached blocked state (useful in tests or immediate reloads).
+void clearBlockedUserCache() => _blockedUserCache.clear();
+
+/// Checks authoritatively whether [authUserId] is suspended/blocked.
+Future<bool> isCampusUserBlocked(
+  Session session,
+  UuidValue authUserId,
+) async {
+  final now = DateTime.now().toUtc();
+  final cached = _blockedUserCache[authUserId];
+  if (cached != null && !now.isAfter(cached.expiresAt)) {
+    return cached.blocked;
+  }
+  try {
+    final user = await AuthServices.instance.authUsers.get(
+      session,
+      authUserId: authUserId,
+    );
+    setBlockedUserCache(authUserId, user.blocked);
+    return user.blocked;
+  } on AuthUserNotFoundException {
+    return true;
+  }
+}
+
+/// Ensures [authUserId] is active (`!blocked`) at request/stream start.
+Future<void> ensureUserNotBlocked(
+  Session session,
+  UuidValue authUserId,
+) async {
+  if (await isCampusUserBlocked(session, authUserId)) {
+    throw CampusIssueException(
+      code: 'forbidden',
+      message:
+          'Your account has been suspended. Contact campus administration.',
+    );
+  }
+}
+
 /// Ensures the caller holds SuperAdmin privileges.
 UuidValue requireSuperAdminUserId(Session session) {
   final authUserId = requireAuthUserId(session);
@@ -265,6 +317,24 @@ Future<bool> ensureAllowlistedAdminScopes(
     transaction: transaction,
   );
 
+  final member = await OrganizationMember.db.findFirstRow(
+    session,
+    where: (t) => t.authUserId.equals(account.authUserId),
+    orderBy: (t) => t.joinedAt.desc(),
+    transaction: transaction,
+  );
+  if (member != null) {
+    final nextRole = resolveRoleFromScopes(nextScopes);
+    if (member.role != nextRole) {
+      await OrganizationMember.db.updateRow(
+        session,
+        member.copyWith(role: nextRole),
+        columns: (t) => [t.role],
+        transaction: transaction,
+      );
+    }
+  }
+
   session.log(
     'Promoted allowlisted CampusFix ${shouldBeSuperAdmin ? CampusFixRoles.superAdmin : CampusFixRoles.admin} ${account.authUserId}',
     level: LogLevel.info,
@@ -407,4 +477,17 @@ void configureCampusFixAuth(Serverpod pod) {
     ],
     identityProviderBuilders: [emailIdpConfig],
   );
+
+  // Enforce AuthUser.blocked immediately even for in-flight JWTs before expiry.
+  final baseAuthHandler = pod.authenticationHandler;
+  if (baseAuthHandler != null) {
+    pod.authenticationHandler = (Session session, String token) async {
+      final authInfo = await baseAuthHandler(session, token);
+      if (authInfo == null) return null;
+      if (await isCampusUserBlocked(session, authInfo.authUserId)) {
+        return null;
+      }
+      return authInfo;
+    };
+  }
 }

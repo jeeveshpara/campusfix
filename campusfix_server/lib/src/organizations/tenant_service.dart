@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:serverpod/serverpod.dart';
+import 'package:serverpod_auth_idp_server/core.dart';
 
 import '../auth/campus_fix_auth.dart';
 import '../campus_issues/campus_issue_constants.dart';
@@ -23,6 +24,14 @@ abstract final class TenantService {
     'create-account',
     'api',
     'c',
+    'www',
+    'app',
+    'web',
+    'staging',
+    'insights',
+    'mail',
+    'cdn',
+    'assets',
   };
   static const List<String> defaultBuildings = [
     'Central Library',
@@ -195,6 +204,33 @@ abstract final class TenantService {
     return matched ?? defaultOrg;
   }
 
+  static List<String> normalizeStringList(
+    List<String>? raw, {
+    int maxItems = 50,
+    int maxItemLength = 80,
+  }) {
+    if (raw == null || raw.isEmpty) return const [];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final entry in raw) {
+      final clean = entry.trim();
+      if (clean.isEmpty || clean.length > maxItemLength) continue;
+      if (seen.add(clean.toLowerCase())) {
+        result.add(clean);
+        if (result.length >= maxItems) break;
+      }
+    }
+    return result;
+  }
+
+  /// Resolves the active categories allowed for [org].
+  static List<String> allowedCategoriesForOrg(Organization org) {
+    final custom = parseStringList(org.categoriesJson);
+    return custom.isEmpty
+        ? CampusIssueConstants.allowedCategories.toList()
+        : custom;
+  }
+
   static String? normalizeSlugOrNull(String? raw) {
     if (raw == null) return null;
     final clean = raw.trim().toLowerCase();
@@ -238,7 +274,17 @@ abstract final class TenantService {
         .toList();
     if (parts.length < 3) return null;
     final sub = parts.first;
-    if (sub == 'www' || sub == 'api' || sub == 'campusfix-jeeveshpara') {
+    if (sub == 'www' ||
+        sub == 'app' ||
+        sub == 'api' ||
+        sub == 'web' ||
+        sub == 'staging' ||
+        sub == 'insights' ||
+        sub == 'admin' ||
+        sub == 'cdn' ||
+        sub == 'assets' ||
+        sub == 'mail' ||
+        sub == 'campusfix-jeeveshpara') {
       return null;
     }
     return sub;
@@ -366,6 +412,63 @@ abstract final class TenantService {
       );
     }
     return (organization: org, member: member);
+  }
+
+  /// Resolves an existing target user's organization membership strictly
+  /// without lazily writing a row under the caller's scopes.
+  static Future<
+    ({
+      Organization organization,
+      OrganizationMember? member,
+      AuthUserModel authUser,
+    })
+  >
+  resolveTargetUserMembership(
+    Session session,
+    UuidValue targetAuthUserId, {
+    Transaction? transaction,
+  }) async {
+    final AuthUserModel targetUser;
+    try {
+      targetUser = await AuthServices.instance.authUsers.get(
+        session,
+        authUserId: targetAuthUserId,
+        transaction: transaction,
+      );
+    } on AuthUserNotFoundException {
+      throw CampusIssueException(
+        code: 'not_found',
+        message: 'Target user account was not found.',
+      );
+    }
+
+    final member = await OrganizationMember.db.findFirstRow(
+      session,
+      where: (t) => t.authUserId.equals(targetAuthUserId),
+      orderBy: (t) => t.joinedAt.desc(),
+      transaction: transaction,
+    );
+
+    if (member == null) {
+      final defaultOrg = await ensureDefaultOrganization(
+        session,
+        transaction: transaction,
+      );
+      return (organization: defaultOrg, member: null, authUser: targetUser);
+    }
+
+    final org = await Organization.db.findById(
+      session,
+      member.organizationId,
+      transaction: transaction,
+    );
+    if (org == null) {
+      throw CampusIssueException(
+        code: 'not_found',
+        message: 'Target user campus workspace was not found.',
+      );
+    }
+    return (organization: org, member: member, authUser: targetUser);
   }
 
   /// Records or updates the user's [OrganizationMember] row on signup/login.

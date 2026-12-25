@@ -25,6 +25,7 @@ class AdminUsersScreen extends StatefulWidget {
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
   final _searchController = TextEditingController();
   String? _roleFilter;
+  bool _onlyBlocked = false;
   String _searchQuery = '';
   UuidValue? _updatingUserId;
   bool _showAuditLog = false;
@@ -51,7 +52,14 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   List<CampusUserProfile> _filteredUsers(List<CampusUserProfile> users) {
     final q = _searchQuery.trim().toLowerCase();
     return users.where((user) {
-      if (_roleFilter != null && user.role.toUpperCase() != _roleFilter) {
+      if (_onlyBlocked && !user.isBlocked) {
+        return false;
+      }
+      if (_roleFilter == 'ADMIN_OR_SUPER') {
+        final r = user.role.toUpperCase();
+        if (r != 'ADMIN' && r != 'SUPER_ADMIN') return false;
+      } else if (_roleFilter != null &&
+          user.role.toUpperCase() != _roleFilter) {
         return false;
       }
       if (q.isNotEmpty) {
@@ -284,7 +292,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       icon: Icons.groups_rounded,
                       accentColor: scheme.primary,
                       subtitle: 'All CampusFix accounts',
-                      onTap: () => setState(() => _roleFilter = null),
+                      onTap: () => setState(() {
+                        _roleFilter = null;
+                        _onlyBlocked = false;
+                      }),
                     ),
                     StatCard(
                       label: 'Registered Students',
@@ -292,7 +303,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       icon: Icons.school_rounded,
                       accentColor: scheme.tertiary,
                       subtitle: 'Student reporters',
-                      onTap: () => setState(() => _roleFilter = 'STUDENT'),
+                      onTap: () => setState(() {
+                        _roleFilter = 'STUDENT';
+                        _onlyBlocked = false;
+                      }),
                     ),
                     StatCard(
                       label: 'Administrators',
@@ -302,7 +316,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       subtitle: superAdminCount == 1
                           ? 'Includes 1 SuperAdmin'
                           : 'Includes $superAdminCount SuperAdmins',
-                      onTap: () => setState(() => _roleFilter = 'ADMIN'),
+                      onTap: () => setState(() {
+                        _roleFilter = 'ADMIN_OR_SUPER';
+                        _onlyBlocked = false;
+                      }),
                     ),
                   ];
                   return Wrap(
@@ -348,9 +365,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           children: [
                             FilterChip(
                               label: const Text('All Users'),
-                              selected: _roleFilter == null,
-                              onSelected: (_) =>
-                                  setState(() => _roleFilter = null),
+                              selected: _roleFilter == null && !_onlyBlocked,
+                              onSelected: (_) => setState(() {
+                                _roleFilter = null;
+                                _onlyBlocked = false;
+                              }),
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
@@ -408,6 +427,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                     : 'SUPER_ADMIN',
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            FilterChip(
+                              avatar: const Icon(
+                                Icons.block_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('Suspended Only'),
+                              selected: _onlyBlocked,
+                              onSelected: (_) =>
+                                  setState(() => _onlyBlocked = !_onlyBlocked),
+                            ),
                           ],
                         ),
                       ),
@@ -434,14 +464,21 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   message: users.isEmpty
                       ? 'No registered accounts were found.'
                       : 'Try clearing the role filter or search query.',
-                  actionLabel: (_roleFilter != null || _searchQuery.isNotEmpty)
+                  actionLabel:
+                      (_roleFilter != null ||
+                          _onlyBlocked ||
+                          _searchQuery.isNotEmpty)
                       ? 'Clear filters'
                       : null,
-                  onAction: (_roleFilter != null || _searchQuery.isNotEmpty)
+                  onAction:
+                      (_roleFilter != null ||
+                          _onlyBlocked ||
+                          _searchQuery.isNotEmpty)
                       ? () {
                           _searchController.clear();
                           setState(() {
                             _roleFilter = null;
+                            _onlyBlocked = false;
                             _searchQuery = '';
                           });
                         }
@@ -524,7 +561,7 @@ class _DesktopUsersTable extends StatelessWidget {
           horizontalMargin: 16,
           columnSpacing: 16,
           dataRowMinHeight: 56,
-          dataRowMaxHeight: 92,
+          dataRowMaxHeight: double.infinity,
           columns: const [
             DataColumn(label: Text('User')),
             DataColumn(label: Text('Email')),
@@ -585,13 +622,19 @@ class _DesktopUsersTable extends StatelessWidget {
                     ),
                   ),
                   DataCell(
-                    _UserRoleActions(
-                      user: user,
-                      isCurrentUser: user.authUserId == currentUserId,
-                      isCallerSuperAdmin: isCallerSuperAdmin,
-                      isUpdating: updatingUserId == user.authUserId,
-                      onChangeRole: onChangeRole,
-                      onToggleBlock: onToggleBlock,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: _UserRoleActions(
+                          user: user,
+                          isCurrentUser: user.authUserId == currentUserId,
+                          isCallerSuperAdmin: isCallerSuperAdmin,
+                          isUpdating: updatingUserId == user.authUserId,
+                          onChangeRole: onChangeRole,
+                          onToggleBlock: onToggleBlock,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -799,6 +842,12 @@ class _UserRoleActions extends StatelessWidget {
             icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
             label: const Text('Make Admin'),
           ),
+          if (isCallerSuperAdmin)
+            OutlinedButton.icon(
+              onPressed: () => onChangeRole(user, 'SUPER_ADMIN'),
+              icon: const Icon(Icons.workspace_premium_outlined, size: 16),
+              label: const Text('Make SuperAdmin'),
+            ),
           TextButton.icon(
             onPressed: () => onChangeRole(user, 'STUDENT'),
             icon: const Icon(Icons.person_remove_outlined, size: 16),
@@ -820,6 +869,11 @@ class _UserRoleActions extends StatelessWidget {
               icon: const Icon(Icons.workspace_premium_outlined, size: 16),
               label: const Text('Make SuperAdmin'),
             ),
+          OutlinedButton.icon(
+            onPressed: () => onChangeRole(user, 'TECHNICIAN'),
+            icon: const Icon(Icons.engineering_outlined, size: 16),
+            label: const Text('Make Technician'),
+          ),
           TextButton.icon(
             onPressed: () => onChangeRole(user, 'STUDENT'),
             icon: const Icon(Icons.person_remove_outlined, size: 16),
@@ -839,6 +893,11 @@ class _UserRoleActions extends StatelessWidget {
           onPressed: () => onChangeRole(user, 'ADMIN'),
           icon: const Icon(Icons.shield_outlined, size: 16),
           label: const Text('Make Admin'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => onChangeRole(user, 'TECHNICIAN'),
+          icon: const Icon(Icons.engineering_outlined, size: 16),
+          label: const Text('Make Technician'),
         ),
         TextButton.icon(
           onPressed: () => onChangeRole(user, 'STUDENT'),
@@ -897,32 +956,54 @@ class _DepartmentSelector extends StatelessWidget {
   }
 }
 
-class _GovernanceAuditCard extends StatelessWidget {
+class _GovernanceAuditCard extends StatefulWidget {
   const _GovernanceAuditCard({required this.logs});
 
   final List<RoleAuditLog> logs;
 
   @override
+  State<_GovernanceAuditCard> createState() => _GovernanceAuditCardState();
+}
+
+class _GovernanceAuditCardState extends State<_GovernanceAuditCard> {
+  bool _showAll = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final logs = widget.logs;
+    final visibleLogs = _showAll ? logs : logs.take(15).toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Immutable Governance Audit Log',
-              style: theme.textTheme.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Immutable Governance Audit Log',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (logs.length > 15)
+                  TextButton(
+                    onPressed: () => setState(() => _showAll = !_showAll),
+                    child: Text(
+                      _showAll ? 'Show recent 15' : 'Show all (${logs.length})',
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 6),
-            if (logs.isEmpty)
+            if (visibleLogs.isEmpty)
               Text(
                 'No governance audit entries recorded yet.',
                 style: theme.textTheme.bodySmall,
               )
             else
-              for (final log in logs.take(15))
+              for (final log in visibleLogs)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Text(

@@ -328,5 +328,60 @@ void main() {
         expect(find.text('Delhi Tech'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'SubmitIssueScreen uses custom tenant categories without duplicating Priority/Hint UI and AppTheme parses brand hex',
+      (tester) async {
+        expect(AppTheme.parseHexColor('#2563EB'), const Color(0xFF2563EB));
+        expect(AppTheme.parseHexColor('invalid'), isNull);
+
+        final studentId = UuidValue.fromString(
+          '01900000-0000-7000-8000-000000000002',
+        );
+        final gateway =
+            FakeCampusIssueGateway(
+                profile: CampusUserProfile(
+                  authUserId: studentId,
+                  fullName: 'Riya Sharma',
+                  email: 'riya@nitt.edu',
+                  role: 'STUDENT',
+                  createdAt: DateTime.utc(2026, 12, 26),
+                  isBlocked: false,
+                  organizationId: 3,
+                  organizationName: 'NIT Trichy',
+                  organizationSlug: 'nitt',
+                ),
+              )
+              ..customCampus = TenantPublicConfig(
+                organizationId: 3,
+                name: 'NIT Trichy',
+                slug: 'nitt',
+                allowedEmailDomains: const ['nitt.edu'],
+                requireDomainMatch: true,
+                categories: const ['Hostel Wi-Fi', 'Lab Power'],
+                buildings: const ['Diamond Hostel', 'Orion Hall'],
+                primaryColorHex: '#0F766E',
+              );
+
+        final controller = CampusIssueController(gateway: gateway);
+        await controller.loadIssues();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(
+              seedColorOverride: AppTheme.parseHexColor(
+                controller.activeCampus?.primaryColorHex,
+              ),
+            ),
+            home: Scaffold(body: SubmitIssueScreen(controller: controller)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Hostel Wi-Fi'), findsOneWidget);
+        expect(find.text('Lab Power'), findsOneWidget);
+        expect(find.text('Priority Level *'), findsOneWidget);
+      },
+    );
   });
 }

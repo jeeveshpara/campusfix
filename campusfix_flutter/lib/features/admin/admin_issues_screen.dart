@@ -173,7 +173,7 @@ class AdminIssuesScreen extends StatelessWidget {
                   message: controller.adminErrorMessage!,
                   onRetry: controller.loadAdminData,
                 )
-              else if (items.isEmpty)
+              else if (items.isEmpty) ...[
                 EmptyStateView(
                   icon: Icons.filter_alt_off_outlined,
                   title: controller.hasActiveFilters
@@ -188,8 +188,25 @@ class AdminIssuesScreen extends StatelessWidget {
                   onAction: controller.hasActiveFilters
                       ? controller.clearFilters
                       : null,
-                )
-              else ...[
+                ),
+                if (canPrev) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: !controller.isLoadingAdmin
+                            ? () => controller.loadAdminPage(
+                                offset: (offset - limit).clamp(0, totalCount),
+                              )
+                            : null,
+                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                        label: const Text('Previous'),
+                      ),
+                    ],
+                  ),
+                ],
+              ] else ...[
                 LayoutBuilder(
                   builder: (context, constraints) {
                     if (constraints.maxWidth >= AppTheme.dataTableBreakpoint) {

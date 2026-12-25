@@ -23,14 +23,23 @@ abstract final class AppTheme {
     GoogleFonts.config.allowRuntimeFetching = false;
   }
 
-  static ThemeData light() => _build(Brightness.light);
+  static Color? parseHexColor(String? hex) {
+    if (hex == null) return null;
+    final clean = hex.trim();
+    if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(clean)) return null;
+    return Color(int.parse('FF${clean.substring(1)}', radix: 16));
+  }
 
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData light({Color? seedColorOverride}) =>
+      _build(Brightness.light, seedColorOverride: seedColorOverride);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData dark({Color? seedColorOverride}) =>
+      _build(Brightness.dark, seedColorOverride: seedColorOverride);
+
+  static ThemeData _build(Brightness brightness, {Color? seedColorOverride}) {
     final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: seedColor,
+      seedColor: seedColorOverride ?? seedColor,
       secondary: isDark ? secondaryCyanDark : secondaryCyan,
       brightness: brightness,
       surface: isDark ? const Color(0xFF1E293B) : Colors.white,

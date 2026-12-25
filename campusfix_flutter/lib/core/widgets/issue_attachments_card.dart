@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../constants/issue_constants.dart';
 import '../media/attachment_picker_helper.dart';
+import '../platform/external_link_opener.dart';
 import '../theme/design_tokens.dart';
 import '../../state/campus_issue_controller.dart';
 
@@ -227,6 +228,29 @@ class _IssueAttachmentsCardState extends State<IssueAttachmentsCard> {
               ),
             ),
             actions: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final opened = await openExternalUrl(signedUrl);
+                  if (!opened && dialogContext.mounted) {
+                    await Clipboard.setData(ClipboardData(text: signedUrl));
+                    if (!dialogContext.mounted) return;
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not launch external viewer — link copied instead.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                icon: Icon(
+                  isImage
+                      ? Icons.open_in_new_rounded
+                      : Icons.play_circle_outline_rounded,
+                  size: 16,
+                ),
+                label: Text(isImage ? 'Open / Download' : 'Play / Download'),
+              ),
               TextButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: signedUrl));

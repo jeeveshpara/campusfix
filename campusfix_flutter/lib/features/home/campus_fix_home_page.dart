@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -24,10 +25,15 @@ class CampusFixHomePage extends StatefulWidget {
     required this.authGateway,
     required this.isAuthenticated,
     this.isVerifiedAdmin = false,
+    this.isOperationsStaff = false,
+    this.activeCampus,
     required this.onAuthenticated,
     required this.onEnterWorkspace,
     required this.onOpenSubmitIssue,
     this.onLogout,
+    this.onOpenStudentLogin,
+    this.onOpenRegister,
+    this.onOpenAdminLogin,
     this.onOpenCollegesDirectory,
     this.onOpenCollegeRegister,
     required this.onToggleTheme,
@@ -37,11 +43,16 @@ class CampusFixHomePage extends StatefulWidget {
   final CampusAuthGateway authGateway;
   final bool isAuthenticated;
   final bool isVerifiedAdmin;
+  final bool isOperationsStaff;
+  final TenantPublicConfig? activeCampus;
   final Future<void> Function(AppRole requestedRole, {bool openSubmit})
   onAuthenticated;
   final ValueChanged<AppRole> onEnterWorkspace;
   final VoidCallback onOpenSubmitIssue;
   final Future<void> Function()? onLogout;
+  final VoidCallback? onOpenStudentLogin;
+  final VoidCallback? onOpenRegister;
+  final VoidCallback? onOpenAdminLogin;
   final VoidCallback? onOpenCollegesDirectory;
   final VoidCallback? onOpenCollegeRegister;
   final VoidCallback onToggleTheme;
@@ -93,7 +104,13 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
     );
   }
 
+  bool get _isStaff => widget.isOperationsStaff || widget.isVerifiedAdmin;
+
   void _openStudentLogin({bool openSubmitAfterAuth = false}) {
+    if (!openSubmitAfterAuth && widget.onOpenStudentLogin != null) {
+      widget.onOpenStudentLogin!();
+      return;
+    }
     SystemNavigator.routeInformationUpdated(uri: Uri(path: '/login'));
     Navigator.of(context)
         .push(
@@ -126,6 +143,10 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
   void _openAdminLogin() {
     if (widget.isAuthenticated) {
       widget.onEnterWorkspace(AppRole.admin);
+      return;
+    }
+    if (widget.onOpenAdminLogin != null) {
+      widget.onOpenAdminLogin!();
       return;
     }
     SystemNavigator.routeInformationUpdated(uri: Uri(path: '/admin'));
@@ -226,6 +247,10 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
       widget.onEnterWorkspace(AppRole.student);
       return;
     }
+    if (widget.onOpenRegister != null) {
+      widget.onOpenRegister!();
+      return;
+    }
     SystemNavigator.routeInformationUpdated(uri: Uri(path: '/register'));
     Navigator.of(context)
         .push(
@@ -274,7 +299,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
 
   void _handlePrimaryWorkspaceAction() {
     if (widget.isAuthenticated) {
-      if (widget.isVerifiedAdmin) {
+      if (_isStaff) {
         widget.onEnterWorkspace(AppRole.admin);
       } else {
         widget.onOpenSubmitIssue();
@@ -285,9 +310,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
   }
 
   void _handleDashboardAction() {
-    widget.onEnterWorkspace(
-      widget.isVerifiedAdmin ? AppRole.admin : AppRole.student,
-    );
+    widget.onEnterWorkspace(_isStaff ? AppRole.admin : AppRole.student);
   }
 
   @override
@@ -303,7 +326,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
       key: _scaffoldKey,
       endDrawer: _HomeMobileDrawer(
         isAuthenticated: widget.isAuthenticated,
-        isVerifiedAdmin: widget.isVerifiedAdmin,
+        isVerifiedAdmin: _isStaff,
         onHomeTap: () {
           Navigator.of(context).pop();
           _scrollToTop();
@@ -319,6 +342,14 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
         onAboutTap: () {
           Navigator.of(context).pop();
           _scrollToSection(_aboutKey);
+        },
+        onCollegesTap: () {
+          Navigator.of(context).pop();
+          _openCollegesDirectory();
+        },
+        onRegisterCollegeTap: () {
+          Navigator.of(context).pop();
+          _openCollegeRegister();
         },
         onSignInTap: () {
           Navigator.of(context).pop();
@@ -451,7 +482,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                                     : _openRegister,
                                 child: Text(
                                   widget.isAuthenticated
-                                      ? (widget.isVerifiedAdmin
+                                      ? (_isStaff
                                             ? 'Admin Dashboard'
                                             : 'Dashboard')
                                       : 'Get Started',
@@ -498,7 +529,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                       onExploreHowItWorks: () =>
                           _scrollToSection(_howItWorksKey),
                       isAuthenticated: widget.isAuthenticated,
-                      isVerifiedAdmin: widget.isVerifiedAdmin,
+                      isVerifiedAdmin: _isStaff,
                     ),
                     const HomeBenefitsSection(),
                     KeyedSubtree(
@@ -512,7 +543,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                     const HomeTrackingPreviewSection(),
                     HomeRolesSection(
                       isAuthenticated: widget.isAuthenticated,
-                      isVerifiedAdmin: widget.isVerifiedAdmin,
+                      isVerifiedAdmin: _isStaff,
                       onGetStarted: _openRegister,
                       onAdminSignIn: _openAdminLogin,
                     ),
@@ -526,13 +557,15 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                           ? _handleDashboardAction
                           : () => _openStudentLogin(),
                       isAuthenticated: widget.isAuthenticated,
-                      isVerifiedAdmin: widget.isVerifiedAdmin,
+                      isVerifiedAdmin: _isStaff,
                     ),
                     HomeFooterSection(
                       onHomeTap: _scrollToTop,
                       onFeaturesTap: () => _scrollToSection(_featuresKey),
                       onHowItWorksTap: () => _scrollToSection(_howItWorksKey),
                       onAboutTap: () => _scrollToSection(_aboutKey),
+                      onCollegesTap: _openCollegesDirectory,
+                      onRegisterCollegeTap: _openCollegeRegister,
                       onSignInTap: widget.isAuthenticated
                           ? _handleDashboardAction
                           : () => _openStudentLogin(),
@@ -540,7 +573,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                           ? _handlePrimaryWorkspaceAction
                           : _openRegister,
                       isAuthenticated: widget.isAuthenticated,
-                      isVerifiedAdmin: widget.isVerifiedAdmin,
+                      isVerifiedAdmin: _isStaff,
                       onLogoutTap: widget.onLogout == null
                           ? null
                           : () => widget.onLogout!(),
@@ -588,6 +621,8 @@ class _HomeMobileDrawer extends StatelessWidget {
     required this.onHowItWorksTap,
     required this.onFeaturesTap,
     required this.onAboutTap,
+    this.onCollegesTap,
+    this.onRegisterCollegeTap,
     required this.onSignInTap,
     required this.onGetStartedTap,
     required this.onAdminSignInTap,
@@ -600,6 +635,8 @@ class _HomeMobileDrawer extends StatelessWidget {
   final VoidCallback onHowItWorksTap;
   final VoidCallback onFeaturesTap;
   final VoidCallback onAboutTap;
+  final VoidCallback? onCollegesTap;
+  final VoidCallback? onRegisterCollegeTap;
   final VoidCallback onSignInTap;
   final VoidCallback onGetStartedTap;
   final VoidCallback onAdminSignInTap;
@@ -638,6 +675,18 @@ class _HomeMobileDrawer extends StatelessWidget {
               title: const Text('About'),
               onTap: onAboutTap,
             ),
+            if (onCollegesTap != null)
+              ListTile(
+                leading: const Icon(Icons.apartment_rounded),
+                title: const Text('Connected Colleges'),
+                onTap: onCollegesTap,
+              ),
+            if (onRegisterCollegeTap != null)
+              ListTile(
+                leading: const Icon(Icons.add_business_rounded),
+                title: const Text('Register College'),
+                onTap: onRegisterCollegeTap,
+              ),
             const Divider(),
             const SizedBox(height: AppSpacing.sm),
             if (!isAuthenticated) ...[

@@ -89,12 +89,22 @@ class CampusIssueController extends ChangeNotifier {
   String? _resolutionError;
   int _resolutionRequest = 0;
   int _adminPageRequest = 0;
+  int _adminDataRequest = 0;
+  int _adminUsersRequest = 0;
   int _loadIssuesRequest = 0;
   Timer? _searchDebounce;
+  Timer? _realtimeRefreshDebounce;
   StreamSubscription<CampusIssueEvent>? _realtimeSubscription;
   Timer? _realtimeReconnectTimer;
   bool _isRealtimeConnected = false;
   bool _isDisposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_isDisposed) return;
+    super.notifyListeners();
+  }
+
   UserNotificationPreference? _notificationPreference;
   bool _isSavingPreferences = false;
   CampusIssueEvent? _latestRealtimeEvent;
@@ -186,13 +196,17 @@ class CampusIssueController extends ChangeNotifier {
   Future<void> loadResolutionPage({
     AdminQueueView? view,
     int offset = 0,
+    bool showLoading = true,
   }) async {
     if (!isOperationsStaff) return;
+    final viewChanged = view != null && view != _resolutionView;
     final request = ++_resolutionRequest;
     _resolutionView = view ?? _resolutionView;
     _isLoadingResolution = true;
     _resolutionError = null;
-    _resolutionPage = null;
+    if (showLoading && (viewChanged || _resolutionPage == null)) {
+      _resolutionPage = null;
+    }
     notifyListeners();
     try {
       final page = await _gateway.listAllDetailed(
@@ -208,7 +222,7 @@ class CampusIssueController extends ChangeNotifier {
         final lastOffset = page.totalCount == 0
             ? 0
             : ((page.totalCount - 1) ~/ adminPageLimit) * adminPageLimit;
-        await loadResolutionPage(offset: lastOffset);
+        await loadResolutionPage(offset: lastOffset, showLoading: showLoading);
         return;
       }
       if (request == _resolutionRequest) _resolutionPage = page;
@@ -388,7 +402,7 @@ class CampusIssueController extends ChangeNotifier {
     var inProgress = 0;
     var resolved = 0;
     final byCategory = <String, int>{
-      for (final category in IssueConstants.categories) category: 0,
+      for (final category in activeCategories) category: 0,
     };
     final byLocation = <String, int>{};
 
@@ -511,6 +525,7 @@ class CampusIssueController extends ChangeNotifier {
       return;
     }
 
+    final request = ++_adminDataRequest;
     if (showLoading) {
       _isLoadingAdmin = true;
       _adminErrorMessage = null;
@@ -540,6 +555,7 @@ class CampusIssueController extends ChangeNotifier {
         ),
         _gateway.listAllDetailed(limit: 4),
       ]);
+      if (request != _adminDataRequest || _isDisposed) return;
 
       _adminStats = baseResults[0] as CampusIssueStats;
       _admins = baseResults[1] as List<CampusUserProfile>;
@@ -555,6 +571,7 @@ class CampusIssueController extends ChangeNotifier {
           _gateway.listSlaPolicies(),
           _gateway.listRoleAuditLogs(),
         ]);
+        if (request != _adminDataRequest || _isDisposed) return;
         _adminUsers = adminExtras[0] as List<CampusUserProfile>;
         _slaPolicies = adminExtras[1] as List<SlaPolicy>;
         _roleAuditLogs = adminExtras[2] as List<RoleAuditLog>;
@@ -567,18 +584,27 @@ class CampusIssueController extends ChangeNotifier {
       _adminErrorMessage = null;
       _usersErrorMessage = null;
       if (_resolutionPage != null) {
-        await loadResolutionPage(offset: _resolutionPage!.offset);
+        await loadResolutionPage(
+          offset: _resolutionPage!.offset,
+          showLoading: false,
+        );
       }
     } on CampusIssueException catch (error) {
-      _adminErrorMessage = error.message;
+      if (request == _adminDataRequest) {
+        _adminErrorMessage = error.message;
+      }
     } catch (error) {
-      _adminErrorMessage = _friendlyError(
-        error,
-        fallback: 'Unable to load administrator data. Please try again.',
-      );
+      if (request == _adminDataRequest) {
+        _adminErrorMessage = _friendlyError(
+          error,
+          fallback: 'Unable to load administrator data. Please try again.',
+        );
+      }
     } finally {
-      _isLoadingAdmin = false;
-      notifyListeners();
+      if (request == _adminDataRequest) {
+        _isLoadingAdmin = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -609,6 +635,16 @@ class CampusIssueController extends ChangeNotifier {
         limit: adminPageLimit,
         offset: _adminOffset,
       );
+      if (request == _adminPageRequest &&
+          page.offset > 0 &&
+          page.offset >= page.totalCount) {
+        final lastOffset = page.totalCount == 0
+            ? 0
+            : ((page.totalCount - 1) ~/ adminPageLimit) * adminPageLimit;
+        _adminOffset = lastOffset;
+        await loadAdminPage(offset: lastOffset);
+        return;
+      }
       if (request == _adminPageRequest) {
         _adminPage = page;
       }
@@ -663,10 +699,10 @@ class CampusIssueController extends ChangeNotifier {
     notifyListeners();
     try {
       CampusIssue? updated;
-      if (departmentChanged && departmentId != null) {
+      if (isVerifiedAdmin && departmentChanged && departmentId != null) {
         updated = await _gateway.reassignDepartment(issueId, departmentId);
       }
-      if (assignmentChanged) {
+      if (isVerifiedAdmin && assignmentChanged) {
         updated = await _gateway.assignIssue(issueId, adminId);
       }
       if (statusChanged && nextStatus != null) {
@@ -843,7 +879,7 @@ class CampusIssueController extends ChangeNotifier {
         _handleRealtimeDisconnect(scheduleReconnect: true);
       },
       onDone: () {
-        _handleRealtimeDisconnect(scheduleReconnect: false);
+        _handleRealtimeDisconnect(scheduleReconnect: true);
       },
       cancelOnError: true,
     );
@@ -889,32 +925,39 @@ class CampusIssueController extends ChangeNotifier {
     _latestRealtimeEvent = event;
     _recentRealtimeEvents = [event, ..._recentRealtimeEvents].take(20).toList();
 
-    if (event.eventType == 'ARCHIVED') {
-      _issues = _issues.where((i) => i.id != event.issue.id).toList();
-    } else {
-      final idx = _issues.indexWhere((i) => i.id == event.issue.id);
-      if (idx == -1) {
-        final ownStudentId = _currentProfile?.authUserId;
-        if (event.issue.studentId == ownStudentId || isOperationsStaff) {
-          _issues = [event.issue, ..._issues];
-        }
+    if (_role == AppRole.student) {
+      if (event.eventType == 'ARCHIVED') {
+        _issues = _issues.where((i) => i.id != event.issue.id).toList();
       } else {
-        final copy = List<CampusIssue>.from(_issues);
-        copy[idx] = event.issue;
-        _issues = copy;
+        final idx = _issues.indexWhere((i) => i.id == event.issue.id);
+        if (idx == -1) {
+          final ownStudentId = _currentProfile?.authUserId;
+          if (event.issue.studentId == ownStudentId) {
+            _issues = [event.issue, ..._issues];
+          }
+        } else {
+          final copy = List<CampusIssue>.from(_issues);
+          copy[idx] = event.issue;
+          _issues = copy;
+        }
       }
     }
 
     if (isOperationsStaff && _role == AppRole.admin) {
-      unawaited(loadAdminData(showLoading: false));
+      _realtimeRefreshDebounce?.cancel();
+      _realtimeRefreshDebounce = Timer(const Duration(milliseconds: 350), () {
+        if (!_isDisposed && isOperationsStaff && _role == AppRole.admin) {
+          unawaited(loadAdminData(showLoading: false));
+        }
+      });
     }
     notifyListeners();
   }
 
-  void clearLatestRealtimeEvent() {
+  void clearLatestRealtimeEvent({bool notify = false}) {
     if (_latestRealtimeEvent == null) return;
     _latestRealtimeEvent = null;
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   Future<void> loadNotificationPreferences() async {
@@ -1259,6 +1302,7 @@ class CampusIssueController extends ChangeNotifier {
     _adminOnlySlaBreached = onlySlaBreached;
     _adminPriorityFilter = priority;
     _adminDepartmentFilter = departmentId;
+    _adminSortBy = 'newest';
     _adminAssignedFilter = null;
     _visibleCount = pageSize;
     _adminOffset = 0;
@@ -1269,7 +1313,7 @@ class CampusIssueController extends ChangeNotifier {
   }
 
   void clearFilters() {
-    if (!hasActiveFilters) return;
+    if (!hasActiveFilters && _adminSortBy == 'newest') return;
     _searchQuery = '';
     _selectedCategory = null;
     _selectedStatus = null;
@@ -1279,6 +1323,7 @@ class CampusIssueController extends ChangeNotifier {
     _adminOnlySlaBreached = false;
     _adminPriorityFilter = null;
     _adminDepartmentFilter = null;
+    _adminSortBy = 'newest';
     _adminAssignedFilter = null;
     _visibleCount = pageSize;
     _adminOffset = 0;
@@ -1298,6 +1343,7 @@ class CampusIssueController extends ChangeNotifier {
       return;
     }
 
+    final request = ++_adminUsersRequest;
     if (showLoading) {
       _isLoadingUsers = true;
       _usersErrorMessage = null;
@@ -1310,6 +1356,7 @@ class CampusIssueController extends ChangeNotifier {
         _gateway.listAssignableStaff(),
         _gateway.listRoleAuditLogs(),
       ]);
+      if (request != _adminUsersRequest || _isDisposed) return;
       _adminUsers = results[0] as List<CampusUserProfile>;
       _admins = results[1] as List<CampusUserProfile>;
       _roleAuditLogs = results[2] as List<RoleAuditLog>;
@@ -1319,15 +1366,21 @@ class CampusIssueController extends ChangeNotifier {
       }
       _usersErrorMessage = null;
     } on CampusIssueException catch (error) {
-      _usersErrorMessage = error.message;
+      if (request == _adminUsersRequest) {
+        _usersErrorMessage = error.message;
+      }
     } catch (error) {
-      _usersErrorMessage = _friendlyError(
-        error,
-        fallback: 'Unable to load registered users. Please try again.',
-      );
+      if (request == _adminUsersRequest) {
+        _usersErrorMessage = _friendlyError(
+          error,
+          fallback: 'Unable to load registered users. Please try again.',
+        );
+      }
     } finally {
-      _isLoadingUsers = false;
-      notifyListeners();
+      if (request == _adminUsersRequest) {
+        _isLoadingUsers = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -1461,6 +1514,31 @@ class CampusIssueController extends ChangeNotifier {
     return count;
   }
 
+  /// Updates an SLA escalation target for a category + priority pair.
+  Future<SlaPolicy> upsertSlaPolicy({
+    required String category,
+    required String priority,
+    required int firstResponseMinutes,
+    required int resolutionMinutes,
+    required int escalateUnassignedMinutes,
+  }) async {
+    if (!isVerifiedAdmin) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Administrator privileges are required.',
+      );
+    }
+    final saved = await _gateway.upsertSlaPolicy(
+      category: category,
+      priority: priority,
+      firstResponseMinutes: firstResponseMinutes,
+      resolutionMinutes: resolutionMinutes,
+      escalateUnassignedMinutes: escalateUnassignedMinutes,
+    );
+    await loadAdminData(showLoading: false);
+    return saved;
+  }
+
   void setAdminPriorityFilter(String? priority) {
     if (_adminPriorityFilter == priority) return;
     _adminPriorityFilter = priority;
@@ -1502,8 +1580,11 @@ class CampusIssueController extends ChangeNotifier {
   /// Clears user, complaint, and admin caches upon sign-out.
   void clearSession() {
     _searchDebounce?.cancel();
+    _realtimeRefreshDebounce?.cancel();
     stopRealtimeUpdates();
     _loadIssuesRequest++;
+    _adminDataRequest++;
+    _adminUsersRequest++;
     _adminPageRequest++;
     _resolutionRequest++;
     _issues = const [];
@@ -1595,6 +1676,7 @@ class CampusIssueController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _searchDebounce?.cancel();
+    _realtimeRefreshDebounce?.cancel();
     _realtimeReconnectTimer?.cancel();
     final sub = _realtimeSubscription;
     _realtimeSubscription = null;

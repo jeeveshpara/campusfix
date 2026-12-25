@@ -93,17 +93,32 @@ class AdminDashboardScreen extends StatelessWidget {
                     ActionChip(
                       avatar: const Icon(Icons.timer_outlined, size: 16),
                       label: const Text('Run SLA Check'),
-                      onPressed: () async {
-                        final escalated = await controller.runSlaScanNow();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'SLA scan finished: $escalated issue(s) escalated.',
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: controller.isMutatingAdmin
+                          ? null
+                          : () async {
+                              try {
+                                final escalated = await controller
+                                    .runSlaScanNow();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'SLA scan finished: $escalated issue(s) escalated.',
+                                    ),
+                                  ),
+                                );
+                              } catch (error) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      controller.friendlyErrorMessage(error),
+                                    ),
+                                    backgroundColor: scheme.error,
+                                  ),
+                                );
+                              }
+                            },
                     ),
                   ],
                 ),

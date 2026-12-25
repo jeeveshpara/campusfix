@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_idp_server/core.dart';
 
@@ -9,16 +11,36 @@ import 'campus_fix_auth.dart';
 
 /// Authenticated profile and server-authoritative role management endpoint.
 class UserProfileEndpoint extends Endpoint {
-  /// Returns the currently authenticated user's profile and authoritative role.
+  /// Returns the caller's profile and authoritative role, enforcing `!blocked`.
   Future<CampusUserProfile> me(Session session) async {
     final authUserId = requireAuthUserId(session);
+    await ensureUserNotBlocked(session, authUserId);
     return _buildProfile(session, authUserId);
   }
 
-  /// Returns the server-authoritative role (`STUDENT` or `ADMIN`).
+  /// Returns the server-authoritative DB role (`STUDENT`, `TECHNICIAN`,
+  /// `ADMIN`, or `SUPER_ADMIN`).
   Future<String> verifyRole(Session session) async {
-    requireAuthUserId(session);
-    return resolveRoleFromScopes(session.authenticated!.scopes);
+    final authUserId = requireAuthUserId(session);
+    final AuthUserModel authUser;
+    try {
+      authUser = await AuthServices.instance.authUsers.get(
+        session,
+        authUserId: authUserId,
+      );
+    } on AuthUserNotFoundException {
+      throw CampusIssueException(
+        code: 'unauthorized',
+        message: 'Authenticated user account was not found.',
+      );
+    }
+    if (authUser.blocked) {
+      throw CampusIssueException(
+        code: 'forbidden',
+        message: 'Your account has been suspended.',
+      );
+    }
+    return resolveRoleFromScopes(authUser.scopes);
   }
 
   /// Updates the caller's own full name in `serverpod_auth_core`.
@@ -124,7 +146,7 @@ class UserProfileEndpoint extends Endpoint {
       session,
       actorId,
     )).organization;
-    final targetMembership = await TenantService.requireCallerMembership(
+    final targetMembership = await TenantService.resolveTargetUserMembership(
       session,
       targetAuthUserId,
     );
@@ -146,18 +168,7 @@ class UserProfileEndpoint extends Endpoint {
       );
     }
 
-    final AuthUserModel targetUser;
-    try {
-      targetUser = await AuthServices.instance.authUsers.get(
-        session,
-        authUserId: targetAuthUserId,
-      );
-    } on AuthUserNotFoundException {
-      throw CampusIssueException(
-        code: 'not_found',
-        message: 'Target user account was not found.',
-      );
-    }
+    final targetUser = targetMembership.authUser;
 
     final currentTargetRole = resolveRoleFromScopes(targetUser.scopes);
     if (targetAuthUserId == actorId && normalizedRole != currentTargetRole) {
@@ -185,6 +196,42 @@ class UserProfileEndpoint extends Endpoint {
     if (currentTargetRole == CampusFixRoles.superAdmin &&
         normalizedRole != CampusFixRoles.superAdmin) {
       await _assertSuperAdminCanBeDemoted(session, targetAuthUserId);
+    }
+
+    final targetProfile = await AuthServices.instance.userProfiles
+        .maybeFindUserProfileByUserId(session, targetAuthUserId);
+    final targetEmail = targetProfile?.email?.trim().toLowerCase();
+    final isDemotingFromAdmin =
+        (currentTargetRole == CampusFixRoles.admin ||
+            currentTargetRole == CampusFixRoles.superAdmin) &&
+        normalizedRole != CampusFixRoles.admin &&
+        normalizedRole != CampusFixRoles.superAdmin;
+    if (isDemotingFromAdmin && targetEmail != null) {
+      final serverAdmins = resolveAdminEmailAllowlist(session.serverpod);
+      if (serverAdmins.contains(targetEmail)) {
+        throw CampusIssueException(
+          code: 'validation_error',
+          message:
+              'Remove this email from the server adminEmails allowlist before demoting.',
+        );
+      }
+      final existingOrgAdmins = TenantService.parseStringList(
+        callerOrg.adminEmailsJson,
+      );
+      if (existingOrgAdmins.any((e) => e.toLowerCase() == targetEmail)) {
+        final nextOrgAdmins = existingOrgAdmins
+            .where((e) => e.toLowerCase() != targetEmail)
+            .toList();
+        await Organization.db.updateRow(
+          session,
+          callerOrg.copyWith(
+            adminEmailsJson: nextOrgAdmins.isEmpty
+                ? null
+                : jsonEncode(nextOrgAdmins),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+      }
     }
 
     final scopes = switch (normalizedRole) {
@@ -252,7 +299,7 @@ class UserProfileEndpoint extends Endpoint {
       session,
       actorId,
     )).organization;
-    final targetMembership = await TenantService.requireCallerMembership(
+    final targetMembership = await TenantService.resolveTargetUserMembership(
       session,
       targetAuthUserId,
     );
@@ -271,18 +318,7 @@ class UserProfileEndpoint extends Endpoint {
       );
     }
 
-    final AuthUserModel targetUser;
-    try {
-      targetUser = await AuthServices.instance.authUsers.get(
-        session,
-        authUserId: targetAuthUserId,
-      );
-    } on AuthUserNotFoundException {
-      throw CampusIssueException(
-        code: 'not_found',
-        message: 'Target user account was not found.',
-      );
-    }
+    final targetUser = targetMembership.authUser;
 
     final targetRole = resolveRoleFromScopes(targetUser.scopes);
     if (!isActorSuperAdmin && targetRole == CampusFixRoles.superAdmin) {
@@ -300,6 +336,7 @@ class UserProfileEndpoint extends Endpoint {
       authUserId: targetAuthUserId,
       blocked: blocked,
     );
+    setBlockedUserCache(targetAuthUserId, blocked);
 
     if (blocked) {
       await AuthServices.instance.tokenManager.revokeAllTokens(
@@ -338,7 +375,7 @@ class UserProfileEndpoint extends Endpoint {
       session,
       actorId,
     )).organization;
-    final targetMembership = await TenantService.requireCallerMembership(
+    final targetMembership = await TenantService.resolveTargetUserMembership(
       session,
       targetAuthUserId,
     );
@@ -350,18 +387,7 @@ class UserProfileEndpoint extends Endpoint {
       );
     }
 
-    final AuthUserModel targetUser;
-    try {
-      targetUser = await AuthServices.instance.authUsers.get(
-        session,
-        authUserId: targetAuthUserId,
-      );
-    } on AuthUserNotFoundException {
-      throw CampusIssueException(
-        code: 'not_found',
-        message: 'Target user account was not found.',
-      );
-    }
+    final targetUser = targetMembership.authUser;
 
     final targetRole = resolveRoleFromScopes(targetUser.scopes);
     if (!isActorSuperAdmin && targetRole == CampusFixRoles.superAdmin) {
@@ -379,8 +405,7 @@ class UserProfileEndpoint extends Endpoint {
       );
       if (nextDepartment == null ||
           !nextDepartment.isActive ||
-          (nextDepartment.organizationId != null &&
-              nextDepartment.organizationId != callerOrg.id)) {
+          nextDepartment.organizationId != callerOrg.id) {
         throw CampusIssueException(
           code: 'not_found',
           message: 'Selected department was not found.',
@@ -416,6 +441,19 @@ class UserProfileEndpoint extends Endpoint {
         existingMeta.copyWith(departmentId: departmentId, updatedAt: now),
       );
     }
+
+    if (targetMembership.member != null) {
+      await OrganizationMember.db.updateRow(
+        session,
+        targetMembership.member!.copyWith(departmentId: departmentId),
+        columns: (t) => [t.departmentId],
+      );
+    }
+
+    await session.messages.authenticationRevoked(
+      targetAuthUserId.toString(),
+      RevokedAuthenticationUser(),
+    );
 
     await CampusFixOpsService.recordGovernanceAudit(
       session,
@@ -493,7 +531,10 @@ class UserProfileEndpoint extends Endpoint {
     final orgId = organization.id!;
     final normalizedQuery = query?.trim().toLowerCase();
     final users = await AuthServices.instance.authUsers.list(session);
-    final allMembers = await OrganizationMember.db.find(session);
+    final allMembers = await OrganizationMember.db.find(
+      session,
+      orderBy: (t) => t.joinedAt.asc(),
+    );
     final orgByUser = <UuidValue, int>{
       for (final m in allMembers) m.authUserId: m.organizationId,
     };

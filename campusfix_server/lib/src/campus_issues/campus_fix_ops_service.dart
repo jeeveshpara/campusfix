@@ -212,16 +212,47 @@ abstract final class CampusFixOpsService {
   /// and appends system audit entries to `complaint_status_history`.
   static Future<int> scanAndEscalateOverdueIssues(
     Session session, {
+    int? organizationId,
     DateTime? nowOverride,
   }) async {
-    await ensureDefaults(session);
+    await TenantService.ensureDefaultOrganization(session);
+    if (organizationId != null) {
+      await ensureDefaults(session, organizationId: organizationId);
+    } else {
+      final activeOrgs = await Organization.db.find(
+        session,
+        where: (t) => t.isActive.equals(true),
+      );
+      for (final org in activeOrgs) {
+        if (org.id != null) {
+          await ensureDefaults(session, organizationId: org.id!);
+        }
+      }
+    }
+
+    final activeOrgIds = organizationId != null
+        ? {organizationId}
+        : (await Organization.db.find(
+            session,
+            where: (t) => t.isActive.equals(true),
+          )).map((o) => o.id).whereType<int>().toSet();
+
     final now = (nowOverride ?? DateTime.now()).toUtc();
     final openIssues = await CampusIssue.db.find(
       session,
-      where: (t) => t.deletedAt.equals(null) & t.status.notEquals('Resolved'),
+      where: (t) => organizationId != null
+          ? t.organizationId.equals(organizationId) &
+                t.deletedAt.equals(null) &
+                t.status.notEquals('Resolved')
+          : t.deletedAt.equals(null) & t.status.notEquals('Resolved'),
     );
 
-    final policies = await SlaPolicy.db.find(session);
+    final policies = organizationId != null
+        ? await SlaPolicy.db.find(
+            session,
+            where: (t) => t.organizationId.equals(organizationId),
+          )
+        : await SlaPolicy.db.find(session);
     final escalateWindowByKey = <String, int>{
       for (final p in policies)
         '${p.organizationId ?? 0}|${p.category}|${p.priority}':
@@ -232,6 +263,10 @@ abstract final class CampusFixOpsService {
     for (final issue in openIssues) {
       final issueId = issue.id;
       if (issueId == null) continue;
+      if (issue.organizationId != null &&
+          !activeOrgIds.contains(issue.organizationId)) {
+        continue;
+      }
       final priority = issue.priority ?? 'Medium';
       final responseBreached =
           issue.firstResponseAt == null &&
@@ -257,18 +292,23 @@ abstract final class CampusFixOpsService {
 
       if (!shouldMarkBreached && !shouldEscalate) continue;
 
-      final nextPriority = switch (priority) {
-        'Low' => 'Medium',
-        'Medium' => 'High',
-        'High' => 'Urgent',
-        _ => priority,
-      };
+      final nextPriority = shouldEscalate
+          ? switch (priority) {
+              'Low' => 'Medium',
+              'Medium' => 'High',
+              'High' => 'Urgent',
+              _ => priority,
+            }
+          : priority;
 
       final reasons = <String>[
         if (resolutionBreached) 'Resolution SLA exceeded',
         if (responseBreached) 'First-response SLA exceeded',
         if (unassignedEscalationDue) 'Unassigned complaint auto-escalated',
       ];
+      final historyRemark = shouldEscalate
+          ? '${reasons.join('; ')}. Priority: $nextPriority.'
+          : '${reasons.join('; ')}. Priority remains $nextPriority.';
 
       final updatedIssue = await session.db.transaction((transaction) async {
         final saved = await CampusIssue.db.updateRow(
@@ -279,7 +319,7 @@ abstract final class CampusFixOpsService {
                 responseBreached ||
                 resolutionBreached,
             escalatedAt: issue.escalatedAt ?? (shouldEscalate ? now : null),
-            priority: shouldEscalate ? nextPriority : priority,
+            priority: nextPriority,
             updatedAt: now,
           ),
           transaction: transaction,
@@ -292,7 +332,7 @@ abstract final class CampusFixOpsService {
             newStatus: issue.status,
             updatedBy: null,
             updatedByName: 'CampusFix SLA Monitor',
-            remarks: '${reasons.join('; ')}. Priority: $nextPriority.',
+            remarks: historyRemark,
             changedAt: now,
           ),
           transaction: transaction,
@@ -301,10 +341,11 @@ abstract final class CampusFixOpsService {
       });
       await NotificationDispatchService.notifyIssueChange(
         session,
-        eventType: 'ESCALATED',
+        eventType: shouldEscalate ? 'ESCALATED' : 'SLA_BREACHED',
         issue: updatedIssue,
-        summary:
-            'SLA Monitor escalated Complaint #$issueId (${reasons.join('; ')})',
+        summary: shouldEscalate
+            ? 'SLA Monitor escalated Complaint #$issueId (${reasons.join('; ')})'
+            : 'SLA breach recorded on Complaint #$issueId (${reasons.join('; ')})',
         actorDisplayName: 'CampusFix SLA Monitor',
       );
       updatedCount++;

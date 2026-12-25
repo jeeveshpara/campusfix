@@ -115,6 +115,10 @@ class AttachmentEndpoint extends Endpoint {
     final cleanFileName = CampusIssueValidator.requireValidAttachmentFileName(
       fileName,
     );
+    CampusIssueValidator.requireMatchingAttachmentExtension(
+      cleanFileName,
+      cleanMime,
+    );
     final cleanPath = CampusIssueValidator.requireValidAttachmentStoragePath(
       storagePath,
       issueId: issueId,
@@ -308,17 +312,19 @@ class AttachmentEndpoint extends Endpoint {
     }
 
     final isAdmin = isSessionAdmin(session);
-    final isOwnAdminProof =
+    final isOwnStaffUpload =
         isSessionTechnician(session) &&
         attachment.uploaderId == userId &&
-        attachment.kind == CampusIssueConstants.attachmentKindAdminProof;
+        (attachment.kind == CampusIssueConstants.attachmentKindAdminProof ||
+            attachment.kind ==
+                CampusIssueConstants.attachmentKindStudentEvidence);
     final isPendingStudentOwner =
         issue.studentId == userId &&
         attachment.uploaderId == userId &&
         attachment.kind == CampusIssueConstants.attachmentKindStudentEvidence &&
         issue.status == CampusIssueConstants.statusPending;
 
-    if (!isAdmin && !isOwnAdminProof && !isPendingStudentOwner) {
+    if (!isAdmin && !isOwnStaffUpload && !isPendingStudentOwner) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'You do not have permission to delete this attachment.',
@@ -399,7 +405,7 @@ class AttachmentEndpoint extends Endpoint {
         message: 'Complaint #$issueId was not found.',
       );
     }
-    if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+    if (issue.organizationId != callerOrgId) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'You do not have permission to access this complaint.',

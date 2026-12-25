@@ -119,7 +119,7 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
               controller: _searchController,
               onChanged: c.setSearchQuery,
               onSubmitted: (_) {
-                if (c.role == AppRole.admin && c.isVerifiedAdmin) {
+                if (c.role == AppRole.admin && c.isOperationsStaff) {
                   c.loadAdminPage(offset: 0);
                 }
               },
@@ -191,8 +191,16 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 560;
+                final categoryItems = [
+                  ...c.activeCategories,
+                  if (c.selectedCategory != null &&
+                      !c.activeCategories.contains(c.selectedCategory))
+                    c.selectedCategory!,
+                ];
                 final categoryDropdown = DropdownButtonFormField<String?>(
-                  key: ValueKey('cat-${c.selectedCategory}'),
+                  key: ValueKey(
+                    'cat-${c.selectedCategory}-${categoryItems.length}',
+                  ),
                   initialValue: c.selectedCategory,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -204,7 +212,7 @@ class _IssueFilterBarState extends State<IssueFilterBar> {
                       value: null,
                       child: Text('All categories'),
                     ),
-                    for (final category in IssueConstants.categories)
+                    for (final category in categoryItems)
                       DropdownMenuItem<String?>(
                         value: category,
                         child: Text(category),

@@ -477,6 +477,10 @@ void main() {
           'admin',
           'login',
           'register',
+          'www',
+          'app',
+          'staging',
+          'api',
         ]) {
           expect(
             () => TenantService.requireCreatableSlug(reserved),
@@ -489,6 +493,27 @@ void main() {
             ),
           );
         }
+        expect(TenantService.extractSlugFromHost('app.campusfix.app'), isNull);
+        expect(
+          CampusIssueValidator.requireValidCategory(
+            'Hostel Wi-Fi',
+            allowedCategories: const ['Hostel Wi-Fi', 'Lab AC'],
+          ),
+          'Hostel Wi-Fi',
+        );
+        expect(
+          () => CampusIssueValidator.requireMatchingAttachmentExtension(
+            'payload.html',
+            'image/png',
+          ),
+          throwsA(
+            isA<CampusIssueException>().having(
+              (e) => e.code,
+              'code',
+              'validation_error',
+            ),
+          ),
+        );
       },
     );
   });

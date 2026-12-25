@@ -98,6 +98,12 @@ class TenantConfigEndpoint extends Endpoint {
       );
     }
 
+    final cleanCategories = TenantService.normalizeStringList(categories);
+    final cleanBuildings = TenantService.normalizeStringList(buildings);
+    final cleanAdmins = TenantService.normalizeStringList(
+      adminEmails,
+      maxItemLength: 160,
+    ).map((e) => e.toLowerCase()).toList();
     final now = DateTime.now().toUtc();
     final created = await Organization.db.insertRow(
       session,
@@ -110,19 +116,17 @@ class TenantConfigEndpoint extends Endpoint {
         requireDomainMatch: requireDomainMatch,
         autoVerifyAllowedDomains: autoVerifyAllowedDomains,
         categoriesJson: jsonEncode(
-          categories != null && categories.isNotEmpty
-              ? categories
+          cleanCategories.isNotEmpty
+              ? cleanCategories
               : CampusIssueConstants.allowedCategories.toList(),
         ),
         buildingsJson: jsonEncode(
-          buildings != null && buildings.isNotEmpty
-              ? buildings
+          cleanBuildings.isNotEmpty
+              ? cleanBuildings
               : TenantService.defaultBuildings,
         ),
-        adminEmailsJson: adminEmails != null && adminEmails.isNotEmpty
-            ? jsonEncode(
-                adminEmails.map((e) => e.trim().toLowerCase()).toList(),
-              )
+        adminEmailsJson: cleanAdmins.isNotEmpty
+            ? jsonEncode(cleanAdmins)
             : null,
         primaryColorHex:
             _cleanHex(primaryColorHex) ?? TenantService.defaultPrimaryColorHex,
@@ -197,6 +201,25 @@ class TenantConfigEndpoint extends Endpoint {
       );
     }
 
+    final cleanCategories = categories != null
+        ? TenantService.normalizeStringList(categories)
+        : null;
+    if (cleanCategories != null && cleanCategories.isEmpty) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message: 'At least one issue category is required.',
+      );
+    }
+    final cleanBuildings = buildings != null
+        ? TenantService.normalizeStringList(buildings)
+        : null;
+    final cleanAdmins = adminEmails != null
+        ? TenantService.normalizeStringList(
+            adminEmails,
+            maxItemLength: 160,
+          ).map((e) => e.toLowerCase()).toList()
+        : null;
+
     final updated = await Organization.db.updateRow(
       session,
       org.copyWith(
@@ -205,16 +228,14 @@ class TenantConfigEndpoint extends Endpoint {
         requireDomainMatch: nextRequireMatch,
         autoVerifyAllowedDomains:
             autoVerifyAllowedDomains ?? org.autoVerifyAllowedDomains,
-        categoriesJson: categories != null
-            ? jsonEncode(categories)
+        categoriesJson: cleanCategories != null
+            ? jsonEncode(cleanCategories)
             : org.categoriesJson,
-        buildingsJson: buildings != null
-            ? jsonEncode(buildings)
+        buildingsJson: cleanBuildings != null
+            ? jsonEncode(cleanBuildings)
             : org.buildingsJson,
-        adminEmailsJson: adminEmails != null
-            ? jsonEncode(
-                adminEmails.map((e) => e.trim().toLowerCase()).toList(),
-              )
+        adminEmailsJson: cleanAdmins != null
+            ? (cleanAdmins.isEmpty ? null : jsonEncode(cleanAdmins))
             : org.adminEmailsJson,
         primaryColorHex: primaryColorHex != null
             ? (_cleanHex(primaryColorHex) ?? org.primaryColorHex)
@@ -223,6 +244,23 @@ class TenantConfigEndpoint extends Endpoint {
         updatedAt: DateTime.now().toUtc(),
       ),
     );
+
+    if (adminEmails != null ||
+        requireDomainMatch != null ||
+        isActive != null ||
+        allowedEmailDomains != null) {
+      await CampusFixOpsService.recordGovernanceAudit(
+        session,
+        actorUserId: actorId,
+        targetUserId: actorId,
+        action: 'ORGANIZATION_UPDATED',
+        previousValue:
+            'domains=${org.allowedEmailDomains ?? 'any'}, match=${org.requireDomainMatch}, active=${org.isActive}',
+        newValue:
+            'domains=${updated.allowedEmailDomains ?? 'any'}, match=${updated.requireDomainMatch}, active=${updated.isActive}',
+        organizationId: updated.id!,
+      );
+    }
 
     return updated;
   }

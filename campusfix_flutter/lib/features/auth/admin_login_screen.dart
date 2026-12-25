@@ -62,11 +62,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       final isAdmin = await widget.authGateway.verifyIsAdmin();
       if (!isAdmin) {
-        await widget.authGateway.logout();
+        try {
+          await widget.authGateway.logout();
+        } catch (_) {}
         if (!mounted) return;
         setState(() {
           _errorMessage =
-              'Access denied: this account does not have administrator '
+              'Access denied: this account does not have administrator / operations '
               'privileges. Please use the Student Sign In page.';
         });
         return;
@@ -76,7 +78,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       await widget.onAdminAuthenticated();
     } catch (error) {
       if (widget.authGateway.isAuthenticated) {
-        await widget.authGateway.logout();
+        try {
+          await widget.authGateway.logout();
+        } catch (_) {}
       }
       if (!mounted) return;
       setState(() {

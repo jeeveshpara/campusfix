@@ -78,16 +78,23 @@ abstract final class CampusIssueValidator {
     return value;
   }
 
-  static String requireValidCategory(String raw) {
+  static String requireValidCategory(
+    String raw, {
+    Iterable<String>? allowedCategories,
+  }) {
     final value = raw.trim();
-    if (!CampusIssueConstants.allowedCategories.contains(value)) {
-      throw CampusIssueException(
-        code: 'validation_error',
-        message:
-            'Invalid category. Allowed values: ${CampusIssueConstants.allowedCategories.join(', ')}.',
-      );
+    final allowed = (allowedCategories != null && allowedCategories.isNotEmpty)
+        ? allowedCategories.toList()
+        : CampusIssueConstants.allowedCategories.toList();
+    for (final candidate in allowed) {
+      if (candidate.toLowerCase() == value.toLowerCase()) {
+        return candidate;
+      }
     }
-    return value;
+    throw CampusIssueException(
+      code: 'validation_error',
+      message: 'Invalid category. Allowed values: ${allowed.join(', ')}.',
+    );
   }
 
   static String requireValidStatus(String raw) {
@@ -133,9 +140,12 @@ abstract final class CampusIssueValidator {
     return rating;
   }
 
-  static String? optionalValidCategory(String? raw) {
+  static String? optionalValidCategory(
+    String? raw, {
+    Iterable<String>? allowedCategories,
+  }) {
     if (raw == null || raw.trim().isEmpty) return null;
-    return requireValidCategory(raw);
+    return requireValidCategory(raw, allowedCategories: allowedCategories);
   }
 
   static String? optionalValidStatus(String? raw) {
@@ -297,6 +307,41 @@ abstract final class CampusIssueValidator {
     return sanitized;
   }
 
+  static const Map<String, Set<String>> _mimeExtensions = {
+    'image/jpeg': {'.jpg', '.jpeg'},
+    'image/png': {'.png'},
+    'image/webp': {'.webp'},
+    'video/mp4': {'.mp4'},
+    'video/webm': {'.webm'},
+    'video/quicktime': {'.mov'},
+  };
+
+  /// Verifies that the filename extension matches the declared [mimeType].
+  static void requireMatchingAttachmentExtension(
+    String fileName,
+    String mimeType,
+  ) {
+    final cleanMime = requireValidAttachmentMimeType(mimeType);
+    final allowedExts = _mimeExtensions[cleanMime];
+    if (allowedExts == null) return;
+    final dot = fileName.lastIndexOf('.');
+    if (dot <= 0 || dot == fileName.length - 1) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Attachment file name must include a valid extension (${allowedExts.join(', ')}).',
+      );
+    }
+    final ext = fileName.substring(dot).toLowerCase();
+    if (!allowedExts.contains(ext)) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Attachment extension "$ext" does not match declared MIME type "$cleanMime".',
+      );
+    }
+  }
+
   static String buildAttachmentPrefix(int issueId, String kind) {
     final cleanKind = requireValidAttachmentKind(kind);
     return 'campusfix/issues/$issueId/${cleanKind.toLowerCase()}/';
@@ -316,6 +361,14 @@ abstract final class CampusIssueValidator {
       throw CampusIssueException(
         code: 'validation_error',
         message: 'Invalid attachment storage path for complaint #$issueId.',
+      );
+    }
+    final tail = clean.substring(expectedPrefix.length);
+    if (tail.contains('/') || !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(tail)) {
+      throw CampusIssueException(
+        code: 'validation_error',
+        message:
+            'Invalid attachment storage path format for complaint #$issueId.',
       );
     }
     return clean;

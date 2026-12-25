@@ -2506,6 +2506,141 @@ void main() {
           );
         },
       );
+
+      test(
+        'security invariants block suspended verifyRole/me, validate custom tenant categories, and remove demoted admin from org allowlist',
+        () async {
+          const deanEmail = 'dean@nitt.test';
+          final deanPass = _randomTestSecret();
+
+          final reqId = await endpoints.emailIdp.startCollegeOnboarding(
+            sessionBuilder,
+            email: deanEmail,
+            collegeName: 'NIT Trichy',
+            slug: 'nitt',
+          );
+          final code = lastVerificationCodes[deanEmail]!;
+          final token = await endpoints.emailIdp.verifyRegistrationCode(
+            sessionBuilder,
+            accountRequestId: reqId,
+            verificationCode: code,
+          );
+          final deanAuth = await endpoints.emailIdp.finishCollegeRegistration(
+            sessionBuilder,
+            registrationToken: token,
+            password: deanPass,
+            fullName: 'Dean NITT',
+            collegeName: 'NIT Trichy',
+            slug: 'nitt',
+            allowedEmailDomains: 'nitt.test',
+            requireDomainMatch: true,
+          );
+          final deanSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              deanAuth.authUserId.toString(),
+              deanAuth.scopeNames.map((s) => Scope(s)).toSet(),
+              authId: deanAuth.token,
+            ),
+          );
+
+          // Customize tenant categories & verify complaint creation uses them.
+          await endpoints.tenantConfig.updateMyOrganization(
+            deanSession,
+            categories: const ['Hostel Wi-Fi', 'Lab Power'],
+          );
+          final customIssue = await endpoints.campusIssue.create(
+            deanSession,
+            'Router offline in Diamond Hostel',
+            'Fifth floor switch has no uplink since morning.',
+            'Hostel Wi-Fi',
+            'Diamond Hostel',
+          );
+          expect(customIssue.category, 'Hostel Wi-Fi');
+
+          // Register a student on NITT campus, suspend them, and confirm verifyRole rejects.
+          const stuEmail = 'stu1@nitt.test';
+          final stuPass = _randomTestSecret();
+          final stuReq = await endpoints.emailIdp.startCampusRegistration(
+            sessionBuilder,
+            email: stuEmail,
+            campusSlug: 'nitt',
+          );
+          final stuToken = await endpoints.emailIdp.verifyRegistrationCode(
+            sessionBuilder,
+            accountRequestId: stuReq,
+            verificationCode: lastVerificationCodes[stuEmail]!,
+          );
+          final stuAuth = await endpoints.emailIdp.finishRegistration(
+            sessionBuilder,
+            registrationToken: stuToken,
+            password: stuPass,
+          );
+          final stuSession = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.authenticationInfo(
+              stuAuth.authUserId.toString(),
+              stuAuth.scopeNames.map((s) => Scope(s)).toSet(),
+              authId: stuAuth.token,
+            ),
+          );
+
+          await endpoints.userProfile.setUserBlocked(
+            deanSession,
+            stuAuth.authUserId,
+            true,
+            reason: 'Policy check',
+          );
+          await expectLater(
+            () => endpoints.userProfile.verifyRole(stuSession),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          await expectLater(
+            () => endpoints.userProfile.me(stuSession),
+            throwsA(
+              isA<CampusIssueException>().having(
+                (e) => e.code,
+                'code',
+                'forbidden',
+              ),
+            ),
+          );
+          await endpoints.userProfile.setUserBlocked(
+            deanSession,
+            stuAuth.authUserId,
+            false,
+          );
+
+          // Promote -> add to org adminEmails -> demote: must remove email from adminEmailsJson so re-login stays STUDENT.
+          await endpoints.tenantConfig.updateMyOrganization(
+            deanSession,
+            adminEmails: const [deanEmail, stuEmail],
+          );
+          await endpoints.userProfile.setUserRole(
+            deanSession,
+            stuAuth.authUserId,
+            CampusFixRoles.admin,
+          );
+          await endpoints.userProfile.setUserRole(
+            deanSession,
+            stuAuth.authUserId,
+            CampusFixRoles.student,
+          );
+          final reLoginAuth = await endpoints.emailIdp.login(
+            sessionBuilder,
+            email: stuEmail,
+            password: stuPass,
+          );
+          expect(
+            reLoginAuth.scopeNames.contains(CampusFixScopes.admin.name),
+            isFalse,
+          );
+        },
+      );
     },
   );
 }

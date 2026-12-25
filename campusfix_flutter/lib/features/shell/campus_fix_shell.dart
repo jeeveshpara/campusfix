@@ -212,7 +212,13 @@ class _CampusFixShellState extends State<CampusFixShell> {
     _studentIndex = widget.initialStudentIndex;
     widget.controller.addListener(_onControllerRealtimeEvent);
     if (!widget.controller.isLoading && !widget.controller.hasLoaded) {
-      widget.controller.loadIssues();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            !widget.controller.isLoading &&
+            !widget.controller.hasLoaded) {
+          widget.controller.loadIssues();
+        }
+      });
     }
   }
 
@@ -238,7 +244,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
     final event = widget.controller.latestRealtimeEvent;
     if (event == null || !mounted) return;
     final myId = widget.controller.currentProfile?.authUserId;
-    widget.controller.clearLatestRealtimeEvent();
+    widget.controller.clearLatestRealtimeEvent(notify: false);
     if (event.actorUserId != null && event.actorUserId == myId) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -439,6 +445,36 @@ class _CampusFixShellState extends State<CampusFixShell> {
           return const Scaffold(
             body: SafeArea(
               child: LoadingView(message: 'Loading CampusFix workspace...'),
+            ),
+          );
+        }
+
+        final isInitialSessionError =
+            !widget.controller.hasLoaded &&
+            !widget.controller.isLoading &&
+            widget.controller.currentProfile == null &&
+            widget.controller.errorMessage != null &&
+            !widget.controller.isUnauthorized;
+        if (isInitialSessionError) {
+          return Scaffold(
+            body: SafeArea(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ErrorStateView(
+                    message: widget.controller.errorMessage!,
+                    onRetry: () => widget.controller.loadIssues(
+                      targetRoleWhenVerified: AppRole.admin,
+                    ),
+                  ),
+                  if (widget.onLogout != null)
+                    TextButton.icon(
+                      onPressed: _isLoggingOut ? null : _triggerLogout,
+                      icon: const Icon(Icons.logout_rounded, size: 18),
+                      label: const Text('Sign Out'),
+                    ),
+                ],
+              ),
             ),
           );
         }
@@ -677,19 +713,23 @@ class _CampusFixShellState extends State<CampusFixShell> {
               return Scaffold(
                 body: Row(
                   children: [
-                    _Sidebar(
-                      items: items,
-                      currentIndex: currentIndex,
-                      role: widget.controller.role,
-                      isVerifiedAdmin: isOperationsStaff,
-                      isTechnician: isTechnician && !isVerifiedAdmin,
-                      isSuperAdmin: isSuperAdmin,
-                      isLoggingOut: _isLoggingOut,
-                      onSelect: _selectIndex,
-                      onBackToLanding: widget.onBackToLanding,
-                      onLogout: widget.onLogout != null ? _triggerLogout : null,
-                    ),
-                    const VerticalDivider(width: 1, thickness: 1),
+                    if (!isAdmin || isOperationsStaff) ...[
+                      _Sidebar(
+                        items: items,
+                        currentIndex: currentIndex,
+                        role: widget.controller.role,
+                        isVerifiedAdmin: isOperationsStaff,
+                        isTechnician: isTechnician && !isVerifiedAdmin,
+                        isSuperAdmin: isSuperAdmin,
+                        isLoggingOut: _isLoggingOut,
+                        onSelect: _selectIndex,
+                        onBackToLanding: widget.onBackToLanding,
+                        onLogout: widget.onLogout != null
+                            ? _triggerLogout
+                            : null,
+                      ),
+                      const VerticalDivider(width: 1, thickness: 1),
+                    ],
                     Expanded(
                       child: Column(
                         children: [
@@ -849,21 +889,32 @@ class _CampusFixShellState extends State<CampusFixShell> {
                     ),
                   ),
                 ),
-                child: NavigationBar(
-                  selectedIndex: bottomIndex,
-                  onDestinationSelected: _selectIndex,
-                  destinations: [
-                    for (final item in bottomItems)
-                      NavigationDestination(
-                        icon: Icon(item.icon),
-                        selectedIcon: Icon(item.selectedIcon),
-                        label: item.label == 'All Complaints'
-                            ? 'Complaints'
-                            : item.label == 'My Complaints'
-                            ? 'History'
-                            : item.label,
-                      ),
-                  ],
+                child: NavigationBarTheme(
+                  data: currentIndex >= bottomItems.length
+                      ? const NavigationBarThemeData(
+                          indicatorColor: Colors.transparent,
+                        )
+                      : const NavigationBarThemeData(),
+                  child: NavigationBar(
+                    selectedIndex: bottomIndex,
+                    onDestinationSelected: _selectIndex,
+                    destinations: [
+                      for (final item in bottomItems)
+                        NavigationDestination(
+                          icon: Icon(item.icon),
+                          selectedIcon: Icon(
+                            currentIndex >= bottomItems.length
+                                ? item.icon
+                                : item.selectedIcon,
+                          ),
+                          label: item.label == 'All Complaints'
+                              ? 'Complaints'
+                              : item.label == 'My Complaints'
+                              ? 'History'
+                              : item.label,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             );

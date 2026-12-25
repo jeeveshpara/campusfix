@@ -39,7 +39,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
   final _roomController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  String _selectedCategory = IssueConstants.categories.first;
+  late String _selectedCategory;
   String _selectedPriority = IssueConstants.priorityMedium;
   bool _localSubmitting = false;
   Timer? _hintDebounce;
@@ -50,6 +50,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.controller.activeCategories.first;
     _titleController.addListener(_scheduleDuplicateCheck);
     _buildingController.addListener(_scheduleDuplicateCheck);
   }
@@ -95,10 +96,10 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
       final updated = await widget.controller.toggleUpvote(hint.issueId);
       if (!mounted) return;
       setState(() {
-        if (_upvotedHintIds.contains(hint.issueId)) {
-          _upvotedHintIds.remove(hint.issueId);
-        } else {
+        if ((updated.upvoteCount ?? hint.upvoteCount) > hint.upvoteCount) {
           _upvotedHintIds.add(hint.issueId);
+        } else {
+          _upvotedHintIds.remove(hint.issueId);
         }
         _similarHints = _similarHints
             .map(
@@ -224,7 +225,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
       _roomController.clear();
       _descriptionController.clear();
       setState(() {
-        _selectedCategory = IssueConstants.categories.first;
+        _selectedCategory = widget.controller.activeCategories.first;
         _selectedPriority = IssueConstants.priorityMedium;
         _similarHints = const [];
         _pendingAttachments.clear();
@@ -275,6 +276,10 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
     final scheme = theme.colorScheme;
     final brightness = theme.brightness;
     final isSubmitting = _localSubmitting || widget.controller.isSubmitting;
+    final activeCategories = widget.controller.activeCategories;
+    final effectiveCategory = activeCategories.contains(_selectedCategory)
+        ? _selectedCategory
+        : activeCategories.first;
 
     return Center(
       child: ConstrainedBox(
@@ -336,12 +341,12 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              for (final category in IssueConstants.categories)
+                              for (final category in activeCategories)
                                 ChoiceChip(
                                   avatar: Icon(
                                     IssueConstants.categoryIcon(category),
                                     size: 16,
-                                    color: _selectedCategory == category
+                                    color: effectiveCategory == category
                                         ? scheme.onPrimaryContainer
                                         : IssueConstants.categoryColor(
                                             category,
@@ -349,7 +354,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
                                           ),
                                   ),
                                   label: Text(category),
-                                  selected: _selectedCategory == category,
+                                  selected: effectiveCategory == category,
                                   onSelected: isSubmitting
                                       ? null
                                       : (selected) {
@@ -548,6 +553,40 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
                                                                 .text =
                                                             b,
                                                   ),
+                                          ),
+                                        if (widget
+                                                .controller
+                                                .activeBuildings
+                                                .length >
+                                            5)
+                                          PopupMenuButton<String>(
+                                            enabled: !isSubmitting,
+                                            tooltip: 'More campus buildings',
+                                            onSelected: (value) => setState(
+                                              () => _buildingController.text =
+                                                  value,
+                                            ),
+                                            itemBuilder: (context) => [
+                                              for (final b
+                                                  in widget
+                                                      .controller
+                                                      .activeBuildings)
+                                                PopupMenuItem<String>(
+                                                  value: b,
+                                                  child: Text(b),
+                                                ),
+                                            ],
+                                            child: Chip(
+                                              avatar: const Icon(
+                                                Icons.apartment_rounded,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                '+${widget.controller.activeBuildings.length - 5} more',
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
                                           ),
                                       ],
                                     ),
@@ -812,131 +851,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          Text(
-                            'Priority Level *',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final priority in IssueConstants.priorities)
-                                ChoiceChip(
-                                  avatar: Icon(
-                                    IssueConstants.priorityIcon(priority),
-                                    size: 16,
-                                    color: IssueConstants.priorityColor(
-                                      priority,
-                                      brightness,
-                                    ),
-                                  ),
-                                  label: Text(priority),
-                                  selected: _selectedPriority == priority,
-                                  onSelected: isSubmitting
-                                      ? null
-                                      : (selected) {
-                                          if (selected) {
-                                            setState(
-                                              () =>
-                                                  _selectedPriority = priority,
-                                            );
-                                          }
-                                        },
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-
-                          if (_similarHints.isNotEmpty) ...[
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              decoration: BoxDecoration(
-                                color: scheme.secondaryContainer.withValues(
-                                  alpha: 0.4,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                                border: Border.all(
-                                  color: scheme.secondary.withValues(
-                                    alpha: 0.35,
-                                  ),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.lightbulb_outline_rounded,
-                                        size: 18,
-                                        color: scheme.secondary,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Similar open issue already reported nearby',
-                                          style: theme.textTheme.titleSmall,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Upvote an existing report with "Me Too" to boost its priority instead of creating a duplicate.',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  for (final hint in _similarHints) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '#${hint.issueId} ${hint.title}',
-                                                  style: theme
-                                                      .textTheme
-                                                      .labelLarge,
-                                                ),
-                                                Text(
-                                                  '${hint.location} • ${hint.status}',
-                                                  style:
-                                                      theme.textTheme.bodySmall,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          OutlinedButton.icon(
-                                            onPressed: () => _upvoteHint(hint),
-                                            icon: Icon(
-                                              _upvotedHintIds.contains(
-                                                    hint.issueId,
-                                                  )
-                                                  ? Icons.thumb_up_alt_rounded
-                                                  : Icons.thumb_up_outlined,
-                                              size: 15,
-                                            ),
-                                            label: Text(
-                                              'Me Too (${hint.upvoteCount})',
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
+                          const SizedBox(height: 16),
 
                           SizedBox(
                             width: double.infinity,

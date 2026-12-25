@@ -12,10 +12,14 @@ import 'notification_dispatch_service.dart';
 class NotificationEndpoint extends Endpoint {
   static const Set<String> _allowedPlatforms = {'android', 'web', 'ios'};
 
+  @override
+  bool get requireLogin => true;
+
   /// Streams live [CampusIssueEvent] updates scoped strictly by role,
   /// assigned department, and complaint ownership.
   Stream<CampusIssueEvent> watchUpdates(Session session) async* {
     final userId = requireAuthUserId(session);
+    await ensureUserNotBlocked(session, userId);
     final pref = await UserNotificationPreference.db.findFirstRow(
       session,
       where: (t) => t.authUserId.equals(userId),

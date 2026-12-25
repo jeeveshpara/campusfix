@@ -153,53 +153,77 @@ class TrendBarChartCard extends StatelessWidget {
             else
               SizedBox(
                 height: 150,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final entry in entries)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Tooltip(
-                            message: '${entry.key}: ${entry.value}',
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                if (entry.value > 0)
-                                  Text(
-                                    '${entry.value}',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final needsScroll =
+                        entries.length > 7 && constraints.maxWidth < 380;
+                    final bars = [
+                      for (final entry in entries)
+                        SizedBox(
+                          width: needsScroll
+                              ? 28
+                              : (constraints.maxWidth / entries.length).clamp(
+                                  22,
+                                  64,
+                                ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: Tooltip(
+                              message: '${entry.key}: ${entry.value}',
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (entry.value > 0)
+                                    Text(
+                                      '${entry.value}',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    height: maxVal == 0
+                                        ? 6
+                                        : (entry.value / maxVal) * 96 + 4,
+                                    decoration: BoxDecoration(
+                                      color: entry.value > 0
+                                          ? scheme.primary
+                                          : scheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(4),
                                     ),
                                   ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  height: maxVal == 0
-                                      ? 6
-                                      : (entry.value / maxVal) * 96 + 4,
-                                  decoration: BoxDecoration(
-                                    color: entry.value > 0
-                                        ? scheme.primary
-                                        : scheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(4),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    entry.key.length >= 10
+                                        ? entry.key.substring(8, 10)
+                                        : entry.key,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 9.5,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  entry.key.length >= 10
-                                      ? entry.key.substring(8, 10)
-                                      : entry.key,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 9.5,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ];
+                    if (needsScroll) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: bars,
+                        ),
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: bars,
+                    );
+                  },
                 ),
               ),
           ],
@@ -354,6 +378,10 @@ class CategoryBreakdownCard extends StatelessWidget {
       (prev, val) => val > prev ? val : prev,
     );
 
+    final categories = <String>{
+      ...IssueConstants.categories,
+      ...summary.byCategory.keys,
+    }.toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -370,7 +398,7 @@ class CategoryBreakdownCard extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
-            for (final category in IssueConstants.categories) ...[
+            for (final category in categories) ...[
               _BreakdownRow(
                 icon: IssueConstants.categoryIcon(category),
                 label: category,

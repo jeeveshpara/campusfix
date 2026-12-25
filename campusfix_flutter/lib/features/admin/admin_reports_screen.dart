@@ -109,6 +109,44 @@ class AdminReportsScreen extends StatelessWidget {
                             accentColor: scheme.error,
                           ),
                         ),
+                        SizedBox(
+                          width: w,
+                          child: StatCard(
+                            label: 'SLA Breached',
+                            value: '${stats?.slaBreached ?? 0}',
+                            icon: Icons.warning_amber_rounded,
+                            accentColor: scheme.error,
+                          ),
+                        ),
+                        SizedBox(
+                          width: w,
+                          child: StatCard(
+                            label: 'Auto-Escalated',
+                            value: '${stats?.escalated ?? 0}',
+                            icon: Icons.trending_up_rounded,
+                            accentColor: scheme.tertiary,
+                          ),
+                        ),
+                        SizedBox(
+                          width: w,
+                          child: StatCard(
+                            label: 'Urgent Open',
+                            value: '${stats?.urgent ?? 0}',
+                            icon: Icons.priority_high_rounded,
+                            accentColor: scheme.error,
+                          ),
+                        ),
+                        SizedBox(
+                          width: w,
+                          child: StatCard(
+                            label: 'Avg Rating',
+                            value: stats?.averageSatisfactionRating == null
+                                ? '—'
+                                : '${stats!.averageSatisfactionRating!.toStringAsFixed(1)}/5',
+                            icon: Icons.star_rounded,
+                            accentColor: const Color(0xFFF59E0B),
+                          ),
+                        ),
                       ],
                     );
                   },

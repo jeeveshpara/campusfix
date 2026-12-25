@@ -112,10 +112,25 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                               onToggleUpvote:
                                   widget.controller != null && issue.id != null
                                   ? () async {
-                                      await widget.controller!.toggleUpvote(
-                                        issue.id!,
-                                      );
-                                      _retry();
+                                      try {
+                                        await widget.controller!.toggleUpvote(
+                                          issue.id!,
+                                        );
+                                        if (!context.mounted) return;
+                                        _retry();
+                                      } catch (error) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              widget.controller!
+                                                  .friendlyErrorMessage(error),
+                                            ),
+                                          ),
+                                        );
+                                      }
                                     }
                                   : null,
                             ),
@@ -375,6 +390,17 @@ class _StudentResolutionFeedbackCardState
   }
 
   @override
+  void didUpdateWidget(covariant _StudentResolutionFeedbackCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.issue.satisfactionRating != widget.issue.satisfactionRating) {
+      _rating = widget.issue.satisfactionRating ?? 5;
+    }
+    if (oldWidget.issue.feedbackComment != widget.issue.feedbackComment) {
+      _commentController.text = widget.issue.feedbackComment ?? '';
+    }
+  }
+
+  @override
   void dispose() {
     _commentController.dispose();
     super.dispose();
@@ -509,6 +535,16 @@ class _StudentResolutionFeedbackCardState
                     onPressed: _busy ? null : _reopenComplaint,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: const Text('Reopen Issue (7-day window)'),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '7-day reopen window expired',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -959,6 +995,7 @@ class _AdminResolutionCard extends StatefulWidget {
 class _AdminResolutionCardState extends State<_AdminResolutionCard> {
   late String _selectedStatus;
   late UuidValue? _selectedAdminId;
+  late int? _selectedDepartmentId;
   final _remarksController = TextEditingController();
   bool _saving = false;
 
@@ -967,6 +1004,7 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
     super.initState();
     _selectedStatus = widget.issue.status;
     _selectedAdminId = widget.issue.assignedAdminId;
+    _selectedDepartmentId = widget.issue.departmentId;
   }
 
   @override
@@ -977,6 +1015,9 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
     }
     if (oldWidget.issue.assignedAdminId != widget.issue.assignedAdminId) {
       _selectedAdminId = widget.issue.assignedAdminId;
+    }
+    if (oldWidget.issue.departmentId != widget.issue.departmentId) {
+      _selectedDepartmentId = widget.issue.departmentId;
     }
   }
 
@@ -990,8 +1031,12 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
     final issueId = widget.issue.id;
     if (issueId == null || _saving) return;
 
+    final isAdmin = widget.controller.isVerifiedAdmin;
     final statusChanged = _selectedStatus != widget.issue.status;
-    final assignmentChanged = _selectedAdminId != widget.issue.assignedAdminId;
+    final assignmentChanged =
+        isAdmin && _selectedAdminId != widget.issue.assignedAdminId;
+    final departmentChanged =
+        isAdmin && _selectedDepartmentId != widget.issue.departmentId;
     final remarkText = _remarksController.text.trim();
 
     if (statusChanged &&
@@ -1008,7 +1053,10 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
       return;
     }
 
-    if (!statusChanged && !assignmentChanged && remarkText.isEmpty) {
+    if (!statusChanged &&
+        !assignmentChanged &&
+        !departmentChanged &&
+        remarkText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No changes to save.')),
       );
@@ -1021,6 +1069,8 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
         issueId: issueId,
         assignmentChanged: assignmentChanged,
         adminId: _selectedAdminId,
+        departmentChanged: departmentChanged,
+        departmentId: _selectedDepartmentId,
         statusChanged: statusChanged,
         nextStatus: _selectedStatus,
         remarks: remarkText,
@@ -1050,6 +1100,8 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final admins = widget.controller.admins;
+    final departments = widget.controller.departments;
+    final isAdmin = widget.controller.isVerifiedAdmin;
 
     return Card(
       child: Padding(
@@ -1067,52 +1119,83 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Admin Resolution',
+                    isAdmin ? 'Admin Resolution' : 'Operations Update',
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<UuidValue?>(
-              key: ValueKey(
-                'detail-admin-${widget.issue.id}-$_selectedAdminId-${admins.length}',
-              ),
-              initialValue: _selectedAdminId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Assigned Administrator',
-              ),
-              items: [
-                const DropdownMenuItem<UuidValue?>(
-                  value: null,
-                  child: Text('Unassigned'),
+            if (isAdmin) ...[
+              DropdownButtonFormField<UuidValue?>(
+                key: ValueKey(
+                  'detail-admin-${widget.issue.id}-$_selectedAdminId-${admins.length}',
                 ),
-                if (_selectedAdminId != null &&
-                    !admins.any((a) => a.authUserId == _selectedAdminId))
-                  DropdownMenuItem<UuidValue?>(
-                    value: _selectedAdminId,
-                    child: Text(
-                      widget.assignedAdminName ?? 'Assigned Administrator',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                initialValue: _selectedAdminId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Assigned Administrator',
+                ),
+                items: [
+                  const DropdownMenuItem<UuidValue?>(
+                    value: null,
+                    child: Text('Unassigned'),
                   ),
-                for (final admin in admins)
-                  DropdownMenuItem<UuidValue?>(
-                    value: admin.authUserId,
-                    child: Text(
-                      admin.fullName?.trim().isNotEmpty == true
-                          ? admin.fullName!
-                          : (admin.email ?? 'Administrator'),
-                      overflow: TextOverflow.ellipsis,
+                  if (_selectedAdminId != null &&
+                      !admins.any((a) => a.authUserId == _selectedAdminId))
+                    DropdownMenuItem<UuidValue?>(
+                      value: _selectedAdminId,
+                      child: Text(
+                        widget.assignedAdminName ?? 'Assigned Administrator',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
+                  for (final admin in admins)
+                    DropdownMenuItem<UuidValue?>(
+                      value: admin.authUserId,
+                      child: Text(
+                        admin.fullName?.trim().isNotEmpty == true
+                            ? admin.fullName!
+                            : (admin.email ?? 'Administrator'),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _selectedAdminId = v),
+              ),
+              if (departments.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int?>(
+                  key: ValueKey(
+                    'detail-dept-${widget.issue.id}-$_selectedDepartmentId-${departments.length}',
                   ),
+                  initialValue:
+                      departments.any((d) => d.id == _selectedDepartmentId)
+                      ? _selectedDepartmentId
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Assigned Department',
+                  ),
+                  items: [
+                    for (final dept in departments)
+                      DropdownMenuItem<int?>(
+                        value: dept.id,
+                        child: Text(
+                          dept.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (v) => setState(() => _selectedDepartmentId = v),
+                ),
               ],
-              onChanged: _saving
-                  ? null
-                  : (v) => setState(() => _selectedAdminId = v),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ],
             DropdownButtonFormField<String>(
               key: ValueKey(
                 'detail-status-${widget.issue.id}-$_selectedStatus',

@@ -116,7 +116,9 @@ class _AdminResolutionScreenState extends State<AdminResolutionScreen> {
                       '${page.offset + 1}–${page.offset + rows.length} of ${page.totalCount}',
                     ),
                     OutlinedButton(
-                      onPressed: page.offset > 0
+                      onPressed:
+                          page.offset > 0 &&
+                              !widget.controller.isLoadingResolution
                           ? () => widget.controller.loadResolutionPage(
                               offset: page.offset - page.limit,
                             )
@@ -124,7 +126,9 @@ class _AdminResolutionScreenState extends State<AdminResolutionScreen> {
                       child: const Text('Previous'),
                     ),
                     OutlinedButton(
-                      onPressed: page.offset + rows.length < page.totalCount
+                      onPressed:
+                          page.offset + rows.length < page.totalCount &&
+                              !widget.controller.isLoadingResolution
                           ? () => widget.controller.loadResolutionPage(
                               offset: page.offset + page.limit,
                             )
@@ -160,6 +164,7 @@ class _ResolutionActionCard extends StatefulWidget {
 class _ResolutionActionCardState extends State<_ResolutionActionCard> {
   late String _nextStatus;
   late UuidValue? _selectedAdminId;
+  late int? _selectedDepartmentId;
   final _remarksController = TextEditingController();
   bool _saving = false;
 
@@ -168,6 +173,7 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
     super.initState();
     _nextStatus = widget.row.issue.status;
     _selectedAdminId = widget.row.issue.assignedAdminId;
+    _selectedDepartmentId = widget.row.issue.departmentId;
   }
 
   @override
@@ -179,6 +185,9 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
     if (oldWidget.row.issue.assignedAdminId !=
         widget.row.issue.assignedAdminId) {
       _selectedAdminId = widget.row.issue.assignedAdminId;
+    }
+    if (oldWidget.row.issue.departmentId != widget.row.issue.departmentId) {
+      _selectedDepartmentId = widget.row.issue.departmentId;
     }
   }
 
@@ -193,8 +202,12 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
     final issueId = issue.id;
     if (issueId == null || _saving) return;
 
+    final isAdmin = widget.controller.isVerifiedAdmin;
     final statusChanged = _nextStatus != issue.status;
-    final assignmentChanged = _selectedAdminId != issue.assignedAdminId;
+    final assignmentChanged =
+        isAdmin && _selectedAdminId != issue.assignedAdminId;
+    final departmentChanged =
+        isAdmin && _selectedDepartmentId != issue.departmentId;
     final remarkText = _remarksController.text.trim();
 
     if (statusChanged &&
@@ -211,7 +224,10 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
       return;
     }
 
-    if (!statusChanged && !assignmentChanged && remarkText.isEmpty) {
+    if (!statusChanged &&
+        !assignmentChanged &&
+        !departmentChanged &&
+        remarkText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No changes to save.')),
       );
@@ -224,6 +240,8 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
         issueId: issueId,
         assignmentChanged: assignmentChanged,
         adminId: _selectedAdminId,
+        departmentChanged: departmentChanged,
+        departmentId: _selectedDepartmentId,
         statusChanged: statusChanged,
         nextStatus: _nextStatus,
         remarks: remarkText,
@@ -252,6 +270,8 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
     final theme = Theme.of(context);
     final issue = widget.row.issue;
     final admins = widget.controller.admins;
+    final departments = widget.controller.departments;
+    final isAdmin = widget.controller.isVerifiedAdmin;
 
     return Card(
       child: Padding(
@@ -351,24 +371,67 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
                         ),
                       ),
                   ],
-                  onChanged: _saving
+                  onChanged: (_saving || !isAdmin)
                       ? null
                       : (v) => setState(() => _selectedAdminId = v),
                 );
+                final deptField = departments.isEmpty || !isAdmin
+                    ? null
+                    : DropdownButtonFormField<int?>(
+                        key: ValueKey(
+                          'dept-${issue.id}-$_selectedDepartmentId-${departments.length}',
+                        ),
+                        initialValue:
+                            departments.any(
+                              (d) => d.id == _selectedDepartmentId,
+                            )
+                            ? _selectedDepartmentId
+                            : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Department',
+                          prefixIcon: Icon(Icons.apartment_rounded, size: 18),
+                        ),
+                        items: [
+                          for (final d in departments)
+                            DropdownMenuItem<int?>(
+                              value: d.id,
+                              child: Text(
+                                d.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (v) => setState(() => _selectedDepartmentId = v),
+                      );
                 if (isNarrow) {
                   return Column(
                     children: [
                       statusField,
-                      const SizedBox(height: AppSpacing.sm),
-                      assigneeField,
+                      if (isAdmin) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        assigneeField,
+                      ],
+                      if (deptField != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        deptField,
+                      ],
                     ],
                   );
                 }
                 return Row(
                   children: [
                     Expanded(child: statusField),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: assigneeField),
+                    if (isAdmin) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: assigneeField),
+                    ],
+                    if (deptField != null) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: deptField),
+                    ],
                   ],
                 );
               },

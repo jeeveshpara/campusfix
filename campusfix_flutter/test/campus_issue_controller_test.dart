@@ -55,6 +55,7 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
   final Map<int, List<ComplaintStatusHistory>> _historyByIssueId;
   final List<CampusUserProfile> _users;
   CampusUserProfile? profile;
+  TenantPublicConfig? customCampus;
   bool shouldFailList;
   bool shouldFailCreate;
   bool shouldFailBinaryUpload;
@@ -898,6 +899,10 @@ class FakeCampusIssueGateway implements CampusIssueGateway {
   @override
   Future<TenantPublicConfig> resolveCampus({String? host, String? slug}) async {
     final cleanSlug = slug?.trim().toLowerCase();
+    if (customCampus != null &&
+        (cleanSlug == null || cleanSlug == customCampus!.slug)) {
+      return customCampus!;
+    }
     final org =
         _organizations.where((o) => o.slug == cleanSlug).firstOrNull ??
         _organizations.first;

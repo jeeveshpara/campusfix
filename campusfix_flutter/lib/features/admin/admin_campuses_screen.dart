@@ -23,11 +23,14 @@ class AdminCampusesScreen extends StatefulWidget {
 class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
   final _nameController = TextEditingController();
   final _domainsController = TextEditingController();
+  final _categoriesController = TextEditingController();
   final _buildingsController = TextEditingController();
   final _adminEmailsController = TextEditingController();
+  final _colorHexController = TextEditingController();
   bool _requireDomainMatch = false;
   bool _saving = false;
   int? _syncedOrgId;
+  DateTime? _syncedOrgUpdatedAt;
 
   @override
   void initState() {
@@ -46,18 +49,26 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
   void dispose() {
     _nameController.dispose();
     _domainsController.dispose();
+    _categoriesController.dispose();
     _buildingsController.dispose();
     _adminEmailsController.dispose();
+    _colorHexController.dispose();
     super.dispose();
   }
 
   void _syncFieldsIfNeeded(Organization? org) {
-    if (org == null || _syncedOrgId == org.id) return;
+    if (org == null) return;
+    if (_syncedOrgId == org.id && _syncedOrgUpdatedAt == org.updatedAt) {
+      return;
+    }
     _syncedOrgId = org.id;
+    _syncedOrgUpdatedAt = org.updatedAt;
     _nameController.text = org.name;
     _domainsController.text = org.allowedEmailDomains ?? '';
+    _categoriesController.text = _decodeList(org.categoriesJson).join(', ');
     _buildingsController.text = _decodeList(org.buildingsJson).join(', ');
     _adminEmailsController.text = _decodeList(org.adminEmailsJson).join(', ');
+    _colorHexController.text = org.primaryColorHex ?? '#2563EB';
     _requireDomainMatch = org.requireDomainMatch;
   }
 
@@ -86,14 +97,27 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
 
   Future<void> _saveCurrentCampus() async {
     if (_saving) return;
+    final cleanColor = _colorHexController.text.trim();
+    if (cleanColor.isNotEmpty &&
+        !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(cleanColor)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Brand color must be a #RRGGBB hex value.'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       await widget.controller.updateMyOrganization(
         name: _nameController.text.trim(),
         allowedEmailDomains: _domainsController.text.trim(),
         requireDomainMatch: _requireDomainMatch,
+        categories: _decodeList(_categoriesController.text),
         buildings: _decodeList(_buildingsController.text),
         adminEmails: _decodeList(_adminEmailsController.text),
+        primaryColorHex: cleanColor.isEmpty ? null : cleanColor,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -169,7 +193,11 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
                     spacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: widget.controller.loadCampusManagementData,
+                        onPressed: () {
+                          _syncedOrgId = null;
+                          _syncedOrgUpdatedAt = null;
+                          widget.controller.loadCampusManagementData();
+                        },
                         icon: const Icon(Icons.refresh_rounded, size: 18),
                         label: const Text('Refresh'),
                       ),
@@ -246,6 +274,17 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           TextField(
+                            controller: _categoriesController,
+                            enabled: !_saving,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Issue Categories (comma separated)',
+                              hintText:
+                                  'e.g. Wi-Fi, Electricity, Classroom, Water, Cleanliness, Other',
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          TextField(
                             controller: _buildingsController,
                             enabled: !_saving,
                             maxLines: 2,
@@ -261,6 +300,15 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
                             decoration: const InputDecoration(
                               labelText: 'Tenant Admin Allowlist Emails',
                               hintText: 'e.g. dean@campus.edu, ops@campus.edu',
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          TextField(
+                            controller: _colorHexController,
+                            enabled: !_saving,
+                            decoration: const InputDecoration(
+                              labelText: 'Campus Brand Color (#RRGGBB)',
+                              hintText: 'e.g. #2563EB',
                             ),
                           ),
                           const SizedBox(height: AppSpacing.lg),
@@ -287,6 +335,10 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
                       ),
                     ),
                   ),
+                if (widget.controller.slaPolicies.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _SlaPoliciesCard(controller: widget.controller),
+                ],
                 if (widget.controller.isSuperAdmin &&
                     widget.controller.allOrganizations.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.lg),
@@ -337,6 +389,168 @@ class _AdminCampusesScreenState extends State<AdminCampusesScreen> {
   }
 }
 
+class _SlaPoliciesCard extends StatelessWidget {
+  const _SlaPoliciesCard({required this.controller});
+
+  final CampusIssueController controller;
+
+  Future<void> _editPolicy(BuildContext context, SlaPolicy policy) async {
+    final respCtrl = TextEditingController(
+      text: '${policy.firstResponseMinutes}',
+    );
+    final resCtrl = TextEditingController(text: '${policy.resolutionMinutes}');
+    final escCtrl = TextEditingController(
+      text: '${policy.escalateUnassignedMinutes}',
+    );
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('SLA Policy • ${policy.category} (${policy.priority})'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: respCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'First Response Target (minutes, min 15)',
+                ),
+                validator: (v) {
+                  final n = int.tryParse(v?.trim() ?? '');
+                  if (n == null || n < 15 || n > 525600) {
+                    return 'Enter 15–525600 minutes.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: resCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Resolution Target (minutes)',
+                ),
+                validator: (v) {
+                  final n = int.tryParse(v?.trim() ?? '');
+                  final resp = int.tryParse(respCtrl.text.trim()) ?? 15;
+                  if (n == null || n < resp || n > 525600) {
+                    return 'Must be >= response target and <= 525600.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: escCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Unassigned Auto-Escalation (minutes, min 10)',
+                ),
+                validator: (v) {
+                  final n = int.tryParse(v?.trim() ?? '');
+                  if (n == null || n < 10 || n > 525600) {
+                    return 'Enter 10–525600 minutes.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(true);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && context.mounted) {
+      try {
+        await controller.upsertSlaPolicy(
+          category: policy.category,
+          priority: policy.priority,
+          firstResponseMinutes: int.parse(respCtrl.text.trim()),
+          resolutionMinutes: int.parse(resCtrl.text.trim()),
+          escalateUnassignedMinutes: int.parse(escCtrl.text.trim()),
+        );
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Updated SLA for ${policy.category} (${policy.priority}).',
+            ),
+          ),
+        );
+      } catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(controller.friendlyErrorMessage(error)),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+    respCtrl.dispose();
+    resCtrl.dispose();
+    escCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final policies = controller.slaPolicies;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'SLA Escalation Targets (${policies.length})',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Configured first-response, resolution, and auto-escalation thresholds.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            for (final policy in policies.take(12))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text('${policy.category} • ${policy.priority}'),
+                subtitle: Text(
+                  'Response: ${policy.firstResponseMinutes}m • '
+                  'Resolution: ${policy.resolutionMinutes}m • '
+                  'Unassigned Esc: ${policy.escalateUnassignedMinutes}m',
+                ),
+                trailing: IconButton(
+                  tooltip: 'Edit SLA target',
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: () => _editPolicy(context, policy),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CreateCampusDialog extends StatefulWidget {
   const _CreateCampusDialog({
     required this.controller,
@@ -351,6 +565,7 @@ class _CreateCampusDialog extends StatefulWidget {
 }
 
 class _CreateCampusDialogState extends State<_CreateCampusDialog> {
+  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _slugCtrl = TextEditingController();
   final _domainsCtrl = TextEditingController();
@@ -369,7 +584,7 @@ class _CreateCampusDialogState extends State<_CreateCampusDialog> {
   }
 
   Future<void> _submit() async {
-    if (_saving) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _dialogError = null;
@@ -398,61 +613,82 @@ class _CreateCampusDialogState extends State<_CreateCampusDialog> {
     return AlertDialog(
       title: const Text('Provision New Campus'),
       content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const ValueKey('create-campus-name'),
-              controller: _nameCtrl,
-              enabled: !_saving,
-              decoration: const InputDecoration(
-                labelText: 'Campus Name *',
-                hintText: 'e.g. MIT Engineering',
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const ValueKey('create-campus-name'),
+                controller: _nameCtrl,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Campus Name *',
+                  hintText: 'e.g. MIT Engineering',
+                ),
+                validator: (v) => (v == null || v.trim().length < 2)
+                    ? 'Enter a campus name.'
+                    : null,
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              key: const ValueKey('create-campus-slug'),
-              controller: _slugCtrl,
-              enabled: !_saving,
-              decoration: const InputDecoration(
-                labelText: 'Slug (for /c/<slug> URL) *',
-                hintText: 'e.g. mit',
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                key: const ValueKey('create-campus-slug'),
+                controller: _slugCtrl,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Slug (for /c/<slug> URL) *',
+                  hintText: 'e.g. mit',
+                ),
+                validator: (v) {
+                  final clean = v?.trim().toLowerCase() ?? '';
+                  if (!RegExp(
+                    r'^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$',
+                  ).hasMatch(clean)) {
+                    return 'Use 3–40 lowercase letters, numbers, or hyphens.';
+                  }
+                  return null;
+                },
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              key: const ValueKey('create-campus-domains'),
-              controller: _domainsCtrl,
-              enabled: !_saving,
-              decoration: const InputDecoration(
-                labelText: 'Allowed Email Domains (comma separated)',
-                hintText: 'e.g. mit.edu, cs.mit.edu',
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                key: const ValueKey('create-campus-domains'),
+                controller: _domainsCtrl,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Allowed Email Domains (comma separated)',
+                  hintText: 'e.g. mit.edu, cs.mit.edu',
+                ),
+                validator: (v) {
+                  if (_requireDomain && (v == null || v.trim().isEmpty)) {
+                    return 'Enter allowed domain(s) when restriction is enabled.';
+                  }
+                  return null;
+                },
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: _adminCtrl,
-              enabled: !_saving,
-              decoration: const InputDecoration(
-                labelText: 'Tenant Admin Emails (comma separated)',
-                hintText: 'e.g. dean@mit.edu',
+              const SizedBox(height: AppSpacing.sm),
+              TextFormField(
+                controller: _adminCtrl,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Tenant Admin Emails (comma separated)',
+                  hintText: 'e.g. dean@mit.edu',
+                ),
               ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Require matching email domain on signup'),
-              value: _requireDomain,
-              onChanged: _saving
-                  ? null
-                  : (v) => setState(() => _requireDomain = v),
-            ),
-            if (_dialogError != null)
-              Text(
-                _dialogError!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Require matching email domain on signup'),
+                value: _requireDomain,
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _requireDomain = v),
               ),
-          ],
+              if (_dialogError != null)
+                Text(
+                  _dialogError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [

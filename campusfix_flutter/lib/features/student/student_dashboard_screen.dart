@@ -151,7 +151,7 @@ class StudentDashboardScreen extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final category in IssueConstants.categories)
+                  for (final category in controller.activeCategories)
                     ActionChip(
                       avatar: Icon(
                         IssueConstants.categoryIcon(category),

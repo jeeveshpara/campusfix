@@ -32,7 +32,10 @@ class CampusIssueEndpoint extends Endpoint {
     final cleanDescription = CampusIssueValidator.requireValidDescription(
       description,
     );
-    final cleanCategory = CampusIssueValidator.requireValidCategory(category);
+    final cleanCategory = CampusIssueValidator.requireValidCategory(
+      category,
+      allowedCategories: TenantService.allowedCategoriesForOrg(callerOrg),
+    );
     final cleanLocation = CampusIssueValidator.requireValidLocation(location);
     final cleanPriority =
         CampusIssueValidator.optionalValidPriority(priority) ??
@@ -214,7 +217,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$issueId was not found.',
         );
       }
-      if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+      if (issue.organizationId != callerOrgId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You do not have access to this campus complaint.',
@@ -275,6 +278,10 @@ class CampusIssueEndpoint extends Endpoint {
     String? comment,
   }) async {
     final userId = requireAuthUserId(session);
+    final callerOrgId = (await TenantService.requireCallerMembership(
+      session,
+      userId,
+    )).organization.id!;
     final cleanRating = CampusIssueValidator.requireValidSatisfactionRating(
       rating,
     );
@@ -298,7 +305,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$issueId was not found.',
         );
       }
-      if (issue.studentId != userId) {
+      if (issue.organizationId != callerOrgId || issue.studentId != userId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You can only rate resolution of your own complaints.',
@@ -361,6 +368,10 @@ class CampusIssueEndpoint extends Endpoint {
     String reason,
   ) async {
     final userId = requireAuthUserId(session);
+    final callerOrgId = (await TenantService.requireCallerMembership(
+      session,
+      userId,
+    )).organization.id!;
     final cleanReason = CampusIssueValidator.requireValidRemarks(reason);
     final now = DateTime.now().toUtc();
     final actorName = await _resolveDisplayName(
@@ -381,7 +392,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$issueId was not found.',
         );
       }
-      if (issue.studentId != userId) {
+      if (issue.organizationId != callerOrgId || issue.studentId != userId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You can only reopen your own complaints.',
@@ -483,12 +494,16 @@ class CampusIssueEndpoint extends Endpoint {
     String? query,
   }) async {
     final userId = requireAuthUserId(session);
-    final callerOrgId = (await TenantService.requireCallerMembership(
+    final callerOrg = (await TenantService.requireCallerMembership(
       session,
       userId,
-    )).organization.id!;
+    )).organization;
+    final callerOrgId = callerOrg.id!;
     final validStatus = CampusIssueValidator.optionalValidStatus(status);
-    final validCategory = CampusIssueValidator.optionalValidCategory(category);
+    final validCategory = CampusIssueValidator.optionalValidCategory(
+      category,
+      allowedCategories: TenantService.allowedCategoriesForOrg(callerOrg),
+    );
     final cleanLocation = CampusIssueValidator.sanitizeQuery(location);
     final cleanQuery = CampusIssueValidator.sanitizeQuery(query);
     final escapedLocation = cleanLocation == null
@@ -542,12 +557,16 @@ class CampusIssueEndpoint extends Endpoint {
     int offset = 0,
   }) async {
     final adminId = requireAdminUserId(session);
-    final callerOrgId = (await TenantService.requireCallerMembership(
+    final callerOrg = (await TenantService.requireCallerMembership(
       session,
       adminId,
-    )).organization.id!;
+    )).organization;
+    final callerOrgId = callerOrg.id!;
     final validStatus = CampusIssueValidator.optionalValidStatus(status);
-    final validCategory = CampusIssueValidator.optionalValidCategory(category);
+    final validCategory = CampusIssueValidator.optionalValidCategory(
+      category,
+      allowedCategories: TenantService.allowedCategoriesForOrg(callerOrg),
+    );
     final cleanLocation = CampusIssueValidator.sanitizeQuery(location);
     final cleanQuery = CampusIssueValidator.sanitizeQuery(query);
     final escapedLocation = cleanLocation == null
@@ -614,10 +633,11 @@ class CampusIssueEndpoint extends Endpoint {
     int offset = 0,
   }) async {
     final staffId = requireStaffUserId(session);
-    final callerOrgId = (await TenantService.requireCallerMembership(
+    final callerOrg = (await TenantService.requireCallerMembership(
       session,
       staffId,
-    )).organization.id!;
+    )).organization;
+    final callerOrgId = callerOrg.id!;
     final isTechOnly = isSessionTechnician(session);
     int? techDeptId;
     if (isTechOnly) {
@@ -629,7 +649,10 @@ class CampusIssueEndpoint extends Endpoint {
     }
 
     final validStatus = CampusIssueValidator.optionalValidStatus(status);
-    final validCategory = CampusIssueValidator.optionalValidCategory(category);
+    final validCategory = CampusIssueValidator.optionalValidCategory(
+      category,
+      allowedCategories: TenantService.allowedCategoriesForOrg(callerOrg),
+    );
     final validPriority = CampusIssueValidator.optionalValidPriority(priority);
     final cleanLocation = CampusIssueValidator.sanitizeQuery(location);
     final cleanQuery = CampusIssueValidator.sanitizeQuery(query);
@@ -718,7 +741,10 @@ class CampusIssueEndpoint extends Endpoint {
       offset: safeOffset,
     );
 
-    final departments = await CampusDepartment.db.find(session);
+    final departments = await CampusDepartment.db.find(
+      session,
+      where: (t) => t.organizationId.equals(callerOrgId),
+    );
     final deptNameById = <int, String>{
       for (final d in departments)
         if (d.id != null) d.id!: d.name,
@@ -790,7 +816,7 @@ class CampusIssueEndpoint extends Endpoint {
         message: 'Complaint #$id was not found.',
       );
     }
-    if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+    if (issue.organizationId != callerOrgId) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'You do not have permission to view this complaint.',
@@ -872,7 +898,7 @@ class CampusIssueEndpoint extends Endpoint {
 
     String? targetAdminName;
     if (adminId != null) {
-      final targetMembership = await TenantService.requireCallerMembership(
+      final targetMembership = await TenantService.resolveTargetUserMembership(
         session,
         adminId,
       );
@@ -883,16 +909,11 @@ class CampusIssueEndpoint extends Endpoint {
               'Complaints can only be assigned to staff in the same campus.',
         );
       }
-      final AuthUserModel targetUser;
-      try {
-        targetUser = await AuthServices.instance.authUsers.get(
-          session,
-          authUserId: adminId,
-        );
-      } on AuthUserNotFoundException {
+      final targetUser = targetMembership.authUser;
+      if (targetUser.blocked) {
         throw CampusIssueException(
-          code: 'not_found',
-          message: 'Assigned staff account was not found.',
+          code: 'validation_error',
+          message: 'Suspended staff accounts cannot be assigned complaints.',
         );
       }
 
@@ -922,7 +943,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$id was not found.',
         );
       }
-      if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+      if (issue.organizationId != callerOrgId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You do not have access to this campus complaint.',
@@ -999,8 +1020,7 @@ class CampusIssueEndpoint extends Endpoint {
     );
     if (department == null ||
         !department.isActive ||
-        (department.organizationId != null &&
-            department.organizationId != callerOrgId)) {
+        department.organizationId != callerOrgId) {
       throw CampusIssueException(
         code: 'not_found',
         message: 'Target department was not found.',
@@ -1020,7 +1040,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$id was not found.',
         );
       }
-      if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+      if (issue.organizationId != callerOrgId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You do not have access to this campus complaint.',
@@ -1098,8 +1118,7 @@ class CampusIssueEndpoint extends Endpoint {
         message: 'Complaint #$id was not found.',
       );
     }
-    if (existing.organizationId != null &&
-        existing.organizationId != callerOrgId) {
+    if (existing.organizationId != callerOrgId) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'You do not have access to this campus complaint.',
@@ -1210,8 +1229,7 @@ class CampusIssueEndpoint extends Endpoint {
         message: 'Complaint #$id was not found.',
       );
     }
-    if (existing.organizationId != null &&
-        existing.organizationId != callerOrgId) {
+    if (existing.organizationId != callerOrgId) {
       throw CampusIssueException(
         code: 'forbidden',
         message: 'You do not have access to this campus complaint.',
@@ -1325,18 +1343,27 @@ class CampusIssueEndpoint extends Endpoint {
     required int escalateUnassignedMinutes,
   }) async {
     final adminId = requireAdminUserId(session);
-    final orgId = (await TenantService.requireCallerMembership(
+    final callerOrg = (await TenantService.requireCallerMembership(
       session,
       adminId,
-    )).organization.id!;
-    final validCat = CampusIssueValidator.requireValidCategory(category);
+    )).organization;
+    final orgId = callerOrg.id!;
+    final validCat = CampusIssueValidator.requireValidCategory(
+      category,
+      allowedCategories: TenantService.allowedCategoriesForOrg(callerOrg),
+    );
     final validPrio = CampusIssueValidator.requireValidPriority(priority);
+    const maxSlaMinutes = 525600; // 1 year cap prevents DateTime overflow.
     if (firstResponseMinutes < 15 ||
         resolutionMinutes < firstResponseMinutes ||
-        escalateUnassignedMinutes < 10) {
+        escalateUnassignedMinutes < 10 ||
+        firstResponseMinutes > maxSlaMinutes ||
+        resolutionMinutes > maxSlaMinutes ||
+        escalateUnassignedMinutes > maxSlaMinutes) {
       throw CampusIssueException(
         code: 'validation_error',
-        message: 'SLA durations must be valid positive intervals.',
+        message:
+            'SLA durations must be valid positive intervals up to 525,600 minutes.',
       );
     }
 
@@ -1373,10 +1400,17 @@ class CampusIssueEndpoint extends Endpoint {
     );
   }
 
-  /// Triggers an immediate SLA scan across open complaints (admin-only).
+  /// Triggers an immediate SLA scan across open complaints in the caller's campus (admin-only).
   Future<int> runSlaScanNow(Session session) async {
-    requireAdminUserId(session);
-    return CampusFixOpsService.scanAndEscalateOverdueIssues(session);
+    final adminId = requireAdminUserId(session);
+    final callerOrgId = (await TenantService.requireCallerMembership(
+      session,
+      adminId,
+    )).organization.id!;
+    return CampusFixOpsService.scanAndEscalateOverdueIssues(
+      session,
+      organizationId: callerOrgId,
+    );
   }
 
   /// Admin-only soft delete preserving the complaint row and all
@@ -1407,7 +1441,7 @@ class CampusIssueEndpoint extends Endpoint {
           message: 'Complaint #$id was not found.',
         );
       }
-      if (issue.organizationId != null && issue.organizationId != callerOrgId) {
+      if (issue.organizationId != callerOrgId) {
         throw CampusIssueException(
           code: 'forbidden',
           message: 'You do not have access to this campus complaint.',
