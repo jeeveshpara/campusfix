@@ -77,6 +77,9 @@ class StatusStepper extends StatelessWidget {
       ),
     ];
 
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
+    final isNarrow = MediaQuery.sizeOf(context).width < 400;
+
     return Row(
       children: [
         for (var i = 0; i < stages.length; i++) ...[
@@ -87,11 +90,17 @@ class StatusStepper extends StatelessWidget {
               isCompleted: i < activeStage || (i == 3 && isResolved),
               isCurrent: i == activeStage && !isResolved,
               accentColor: stages[i].color,
+              compact: isNarrow,
+              disableMotion: disableMotion,
             ),
           ),
           if (i < stages.length - 1)
             Expanded(
-              child: Container(
+              child: AnimatedContainer(
+                duration: disableMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
                 height: 3,
                 margin: const EdgeInsets.only(bottom: 24),
                 decoration: BoxDecoration(
@@ -115,6 +124,8 @@ class _StepNode extends StatelessWidget {
     required this.isCompleted,
     required this.isCurrent,
     required this.accentColor,
+    this.compact = false,
+    this.disableMotion = false,
   });
 
   final String label;
@@ -122,19 +133,26 @@ class _StepNode extends StatelessWidget {
   final bool isCompleted;
   final bool isCurrent;
   final Color accentColor;
+  final bool compact;
+  final bool disableMotion;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final highlighted = isCompleted || isCurrent;
+    final nodeSize = compact ? 30.0 : 34.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 34,
-          height: 34,
+        AnimatedContainer(
+          duration: disableMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          width: nodeSize,
+          height: nodeSize,
           decoration: BoxDecoration(
             color: highlighted
                 ? accentColor.withValues(alpha: isCurrent ? 1 : 0.16)
@@ -143,13 +161,13 @@ class _StepNode extends StatelessWidget {
             border: isCurrent
                 ? Border.all(
                     color: accentColor.withValues(alpha: 0.35),
-                    width: 4,
+                    width: compact ? 3 : 4,
                   )
                 : null,
           ),
           child: Icon(
             isCompleted ? Icons.check_rounded : icon,
-            size: 16,
+            size: compact ? 14 : 16,
             color: isCurrent
                 ? Colors.white
                 : isCompleted

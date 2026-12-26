@@ -22,11 +22,13 @@ class SubmitIssueScreen extends StatefulWidget {
     required this.controller,
     this.onSubmitted,
     this.pickMediaOverride,
+    this.initialCategory,
   });
 
   final CampusIssueController controller;
   final ValueChanged<CampusIssue>? onSubmitted;
   final MediaPickCallback? pickMediaOverride;
+  final String? initialCategory;
 
   @override
   State<SubmitIssueScreen> createState() => _SubmitIssueScreenState();
@@ -50,9 +52,23 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedCategory = widget.controller.activeCategories.first;
+    final active = widget.controller.activeCategories;
+    final preferred = widget.initialCategory;
+    _selectedCategory = (preferred != null && active.contains(preferred))
+        ? preferred
+        : active.first;
     _titleController.addListener(_scheduleDuplicateCheck);
     _buildingController.addListener(_scheduleDuplicateCheck);
+  }
+
+  @override
+  void didUpdateWidget(covariant SubmitIssueScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialCategory != widget.initialCategory &&
+        widget.initialCategory != null &&
+        widget.controller.activeCategories.contains(widget.initialCategory)) {
+      _selectedCategory = widget.initialCategory!;
+    }
   }
 
   @override

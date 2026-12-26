@@ -5,6 +5,7 @@ import 'package:campusfix_client/campusfix_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../core/widgets/motion_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../../data/auth_gateway.dart';
 
@@ -87,6 +88,8 @@ class _CollegesDirectoryScreenState extends State<CollegesDirectoryScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final filtered = _filteredCampuses;
+    final isNarrowScreen = MediaQuery.sizeOf(context).width < 520;
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -106,9 +109,17 @@ class _CollegesDirectoryScreenState extends State<CollegesDirectoryScreen> {
             padding: const EdgeInsets.only(right: AppSpacing.md),
             child: FilledButton.icon(
               key: const ValueKey('colleges-register-college-cta'),
+              style: isNarrowScreen
+                  ? FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    )
+                  : null,
               onPressed: widget.onOpenCollegeRegister,
               icon: const Icon(Icons.add_business_rounded, size: 18),
-              label: const Text('Register Your College'),
+              label: Text(
+                isNarrowScreen ? 'Register' : 'Register Your College',
+              ),
             ),
           ),
         ],
@@ -169,14 +180,37 @@ class _CollegesDirectoryScreenState extends State<CollegesDirectoryScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                '${_campuses.length}',
-                                key: const ValueKey('connected-colleges-count'),
-                                style: theme.textTheme.displaySmall?.copyWith(
-                                  color: scheme.primary,
-                                  fontWeight: FontWeight.w800,
+                              if (disableMotion)
+                                Text(
+                                  '${_campuses.length}',
+                                  key: const ValueKey(
+                                    'connected-colleges-count',
+                                  ),
+                                  style: theme.textTheme.displaySmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                )
+                              else
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin: 0,
+                                    end: _campuses.length.toDouble(),
+                                  ),
+                                  duration: const Duration(milliseconds: 340),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, val, _) => Text(
+                                    '${val.round()}',
+                                    key: const ValueKey(
+                                      'connected-colleges-count',
+                                    ),
+                                    style: theme.textTheme.displaySmall
+                                        ?.copyWith(
+                                          color: scheme.primary,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                  ),
                                 ),
-                              ),
                               Text(
                                 _campuses.length == 1
                                     ? 'College Connected'
@@ -290,94 +324,94 @@ class _CollegeCampusCard extends StatelessWidget {
         ? campus.allowedEmailDomains
         : const <String>[];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: scheme.primaryContainer,
-                  child: Icon(
-                    Icons.apartment_rounded,
-                    color: scheme.onPrimaryContainer,
-                  ),
+    return HoverLiftCard(
+      onTap: onOpenPortal,
+      accentColor: scheme.primary,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: scheme.primaryContainer,
+                child: Icon(
+                  Icons.apartment_rounded,
+                  color: scheme.onPrimaryContainer,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(campus.name, style: theme.textTheme.titleMedium),
-                      Text(
-                        '/c/${campus.slug}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(campus.name, style: theme.textTheme.titleMedium),
+                    Text(
+                      '/c/${campus.slug}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Chip(
-                  avatar: Icon(
-                    Icons.check_circle_rounded,
-                    size: 16,
-                    color: scheme.primary,
-                  ),
-                  label: const Text('Connected'),
+              ),
+              Chip(
+                avatar: Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: scheme.primary,
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Chip(
-                  avatar: Icon(
-                    restrictedDomains.isNotEmpty
-                        ? Icons.verified_user_outlined
-                        : Icons.public_rounded,
-                    size: 16,
-                  ),
-                  label: Text(
-                    restrictedDomains.isNotEmpty
-                        ? 'Domain: ${restrictedDomains.map((d) => '@$d').join(', ')}'
-                        : 'Open student registration',
-                  ),
+                label: const Text('Connected'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Chip(
+                avatar: Icon(
+                  restrictedDomains.isNotEmpty
+                      ? Icons.verified_user_outlined
+                      : Icons.public_rounded,
+                  size: 16,
                 ),
-                Chip(
-                  avatar: const Icon(Icons.location_city_outlined, size: 16),
-                  label: Text('${campus.buildings.length} buildings'),
+                label: Text(
+                  restrictedDomains.isNotEmpty
+                      ? 'Domain: ${restrictedDomains.map((d) => '@$d').join(', ')}'
+                      : 'Open student registration',
                 ),
-                Chip(
-                  avatar: const Icon(Icons.category_outlined, size: 16),
-                  label: Text('${campus.categories.length} categories'),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: onOpenPortal,
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('Open Campus Portal'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onRegisterStudent,
-                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
-                  label: const Text('Student Signup'),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              Chip(
+                avatar: const Icon(Icons.location_city_outlined, size: 16),
+                label: Text('${campus.buildings.length} buildings'),
+              ),
+              Chip(
+                avatar: const Icon(Icons.category_outlined, size: 16),
+                label: Text('${campus.categories.length} categories'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: onOpenPortal,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('Open Campus Portal'),
+              ),
+              OutlinedButton.icon(
+                onPressed: onRegisterStudent,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+                label: const Text('Student Signup'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

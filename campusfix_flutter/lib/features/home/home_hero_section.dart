@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,12 +13,16 @@ class HomeHeroSection extends StatelessWidget {
     super.key,
     required this.onReportIssue,
     required this.onExploreHowItWorks,
+    this.onBrowseCampuses,
+    this.activeCampus,
     this.isAuthenticated = false,
     this.isVerifiedAdmin = false,
   });
 
   final VoidCallback onReportIssue;
   final VoidCallback onExploreHowItWorks;
+  final VoidCallback? onBrowseCampuses;
+  final TenantPublicConfig? activeCampus;
   final bool isAuthenticated;
   final bool isVerifiedAdmin;
 
@@ -53,10 +58,11 @@ class HomeHeroSection extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 900;
+              final isCompact = constraints.maxWidth < 600;
               final content = Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: isWide ? AppSpacing.xl : AppSpacing.lg,
-                  vertical: isWide ? 64 : 40,
+                  vertical: isWide ? 56 : (isCompact ? 28 : 40),
                 ),
                 child: isWide
                     ? Row(
@@ -66,8 +72,10 @@ class HomeHeroSection extends StatelessWidget {
                             flex: 6,
                             child: _HeroCopyColumn(
                               isWide: true,
+                              activeCampus: activeCampus,
                               onReportIssue: onReportIssue,
                               onExploreHowItWorks: onExploreHowItWorks,
+                              onBrowseCampuses: onBrowseCampuses,
                               isAuthenticated: isAuthenticated,
                               isVerifiedAdmin: isVerifiedAdmin,
                             ),
@@ -84,12 +92,14 @@ class HomeHeroSection extends StatelessWidget {
                         children: [
                           _HeroCopyColumn(
                             isWide: false,
+                            activeCampus: activeCampus,
                             onReportIssue: onReportIssue,
                             onExploreHowItWorks: onExploreHowItWorks,
+                            onBrowseCampuses: onBrowseCampuses,
                             isAuthenticated: isAuthenticated,
                             isVerifiedAdmin: isVerifiedAdmin,
                           ),
-                          const SizedBox(height: 36),
+                          const SizedBox(height: 28),
                           const _HeroProductComposition(),
                         ],
                       ),
@@ -123,6 +133,8 @@ class _HeroCopyColumn extends StatelessWidget {
     required this.isWide,
     required this.onReportIssue,
     required this.onExploreHowItWorks,
+    this.onBrowseCampuses,
+    this.activeCampus,
     required this.isAuthenticated,
     required this.isVerifiedAdmin,
   });
@@ -130,6 +142,8 @@ class _HeroCopyColumn extends StatelessWidget {
   final bool isWide;
   final VoidCallback onReportIssue;
   final VoidCallback onExploreHowItWorks;
+  final VoidCallback? onBrowseCampuses;
+  final TenantPublicConfig? activeCampus;
   final bool isAuthenticated;
   final bool isVerifiedAdmin;
 
@@ -141,29 +155,48 @@ class _HeroCopyColumn extends StatelessWidget {
     final mutedColor = isDark
         ? const Color(0xFF94A3B8)
         : const Color(0xFF64748B);
+    final campusName = activeCampus?.name.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppTheme.primaryBlue.withValues(alpha: isDark ? 0.2 : 0.1),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: AppTheme.primaryBlue.withValues(
-                alpha: isDark ? 0.4 : 0.22,
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withValues(
+                  alpha: isDark ? 0.2 : 0.1,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(
+                  color: AppTheme.primaryBlue.withValues(
+                    alpha: isDark ? 0.4 : 0.22,
+                  ),
+                ),
+              ),
+              child: Text(
+                'YOUR CAMPUS. YOUR VOICE. YOUR SOLUTION.',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: isDark
+                      ? const Color(0xFF93C5FD)
+                      : AppTheme.primaryBlue,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                ),
               ),
             ),
-          ),
-          child: Text(
-            'YOUR CAMPUS. YOUR VOICE. YOUR SOLUTION.',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isDark ? const Color(0xFF93C5FD) : AppTheme.primaryBlue,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.7,
-            ),
-          ),
+            if (campusName != null && campusName.isNotEmpty)
+              ActionChip(
+                avatar: const Icon(Icons.apartment_rounded, size: 15),
+                label: Text(campusName),
+                visualDensity: VisualDensity.compact,
+                onPressed: onBrowseCampuses,
+              ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
@@ -176,7 +209,7 @@ class _HeroCopyColumn extends StatelessWidget {
                           letterSpacing: -0.9,
                         )
                       : theme.textTheme.displaySmall?.copyWith(
-                          fontSize: 32,
+                          fontSize: 30,
                           height: 1.16,
                           letterSpacing: -0.6,
                         ))
@@ -237,27 +270,116 @@ class _HeroCopyColumn extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        _HeroTrustBadge(
+          icon: Icons.verified_rounded,
+          color: const Color(0xFF22C55E),
+          label:
+              'Simple reporting. Transparent tracking. Better campus experiences.',
+          mutedColor: mutedColor,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            const Icon(
-              Icons.verified_rounded,
-              size: 16,
-              color: Color(0xFF22C55E),
+            _HeroMiniSpecChip(
+              icon: Icons.bolt_rounded,
+              label: 'Live Status Updates',
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                'Simple reporting. Transparent tracking. Better campus experiences.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: mutedColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+            _HeroMiniSpecChip(
+              icon: Icons.photo_camera_outlined,
+              label: 'Photo & Video Proof',
+            ),
+            _HeroMiniSpecChip(
+              icon: Icons.apartment_rounded,
+              label: 'Multi-Campus Ready',
+            ),
+            _HeroMiniSpecChip(
+              icon: Icons.schedule_rounded,
+              label: 'Priority & SLA Targets',
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _HeroTrustBadge extends StatelessWidget {
+  const _HeroTrustBadge({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.mutedColor,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final Color mutedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: mutedColor,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroMiniSpecChip extends StatelessWidget {
+  const _HeroMiniSpecChip({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF1E293B).withValues(alpha: 0.85)
+            : Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 14,
+            color: isDark ? const Color(0xFF93C5FD) : AppTheme.primaryBlue,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

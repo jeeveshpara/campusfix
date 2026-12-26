@@ -5,7 +5,7 @@ import 'package:campusfix_client/campusfix_client.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
-import 'role_landing_screen.dart';
+import 'auth_scaffold.dart';
 
 enum _ResetStep { requestEmail, verifyCode, newPassword, completed }
 

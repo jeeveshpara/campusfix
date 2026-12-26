@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/design_tokens.dart';
+import 'motion_widgets.dart';
 
 /// A responsive workspace introduction with an original campus illustration.
 class DashboardBanner extends StatelessWidget {
@@ -25,98 +26,100 @@ class DashboardBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final showArt = constraints.maxWidth >= 760;
-        return Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            gradient: const LinearGradient(
-              colors: [
-                AppPalette.deepIndigo,
-                AppPalette.midIndigo,
-                AppPalette.deepCyan,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+    return AnimatedEntrance(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showArt = constraints.maxWidth >= 760;
+          return Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              gradient: const LinearGradient(
+                colors: [
+                  AppPalette.deepIndigo,
+                  AppPalette.midIndigo,
+                  AppPalette.deepCyan,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
             ),
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(constraints.maxWidth < 500 ? 20 : 28),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF67E8F9),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              eyebrow.toUpperCase(),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppPalette.paleCyan,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
+            child: Padding(
+              padding: EdgeInsets.all(constraints.maxWidth < 500 ? 20 : 28),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF67E8F9),
+                                shape: BoxShape.circle,
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                eyebrow.toUpperCase(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppPalette.paleCyan,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          title,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        title,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFFE0E7FF),
+                        const SizedBox(height: 6),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: const Color(0xFFE0E7FF),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF29245F),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF29245F),
+                          ),
+                          onPressed: onAction,
+                          icon: Icon(actionIcon, size: 18),
+                          label: Text(actionLabel),
                         ),
-                        onPressed: onAction,
-                        icon: Icon(actionIcon, size: 18),
-                        label: Text(actionLabel),
-                      ),
-                    ],
-                  ),
-                ),
-                if (showArt) ...[
-                  const SizedBox(width: 18),
-                  const SizedBox(
-                    width: 270,
-                    height: 156,
-                    child: ExcludeSemantics(
-                      child: CustomPaint(painter: _CampusIllustration()),
+                      ],
                     ),
                   ),
+                  if (showArt) ...[
+                    const SizedBox(width: 18),
+                    const SizedBox(
+                      width: 270,
+                      height: 156,
+                      child: ExcludeSemantics(
+                        child: CustomPaint(painter: _CampusIllustration()),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

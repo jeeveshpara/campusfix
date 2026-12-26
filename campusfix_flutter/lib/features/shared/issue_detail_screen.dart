@@ -1171,15 +1171,21 @@ class _AdminResolutionCardState extends State<_AdminResolutionCard> {
                   key: ValueKey(
                     'detail-dept-${widget.issue.id}-$_selectedDepartmentId-${departments.length}',
                   ),
-                  initialValue:
-                      departments.any((d) => d.id == _selectedDepartmentId)
-                      ? _selectedDepartmentId
-                      : null,
+                  initialValue: _selectedDepartmentId,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Assigned Department',
                   ),
                   items: [
+                    if (_selectedDepartmentId != null &&
+                        !departments.any((d) => d.id == _selectedDepartmentId))
+                      DropdownMenuItem<int?>(
+                        value: _selectedDepartmentId,
+                        child: Text(
+                          'Department #$_selectedDepartmentId',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     for (final dept in departments)
                       DropdownMenuItem<int?>(
                         value: dept.id,

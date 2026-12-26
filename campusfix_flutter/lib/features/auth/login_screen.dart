@@ -6,9 +6,9 @@ import '../../core/constants/issue_constants.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
+import 'auth_scaffold.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
-import 'role_landing_screen.dart';
 
 /// Student email/password sign-in screen wired to Serverpod `emailIdp.login`
 /// and persistent JWT session management. Admin sign-in lives on a dedicated

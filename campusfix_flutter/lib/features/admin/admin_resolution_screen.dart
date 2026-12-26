@@ -375,24 +375,30 @@ class _ResolutionActionCardState extends State<_ResolutionActionCard> {
                       ? null
                       : (v) => setState(() => _selectedAdminId = v),
                 );
+                final hasDeptInList =
+                    _selectedDepartmentId == null ||
+                    departments.any((d) => d.id == _selectedDepartmentId);
                 final deptField = departments.isEmpty || !isAdmin
                     ? null
                     : DropdownButtonFormField<int?>(
                         key: ValueKey(
                           'dept-${issue.id}-$_selectedDepartmentId-${departments.length}',
                         ),
-                        initialValue:
-                            departments.any(
-                              (d) => d.id == _selectedDepartmentId,
-                            )
-                            ? _selectedDepartmentId
-                            : null,
+                        initialValue: _selectedDepartmentId,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Department',
                           prefixIcon: Icon(Icons.apartment_rounded, size: 18),
                         ),
                         items: [
+                          if (!hasDeptInList)
+                            DropdownMenuItem<int?>(
+                              value: _selectedDepartmentId,
+                              child: Text(
+                                'Department #$_selectedDepartmentId',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           for (final d in departments)
                             DropdownMenuItem<int?>(
                               value: d.id,

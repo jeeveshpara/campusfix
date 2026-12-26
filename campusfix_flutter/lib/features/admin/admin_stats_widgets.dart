@@ -123,6 +123,7 @@ class TrendBarChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
     final entries = dailyTrend.entries.toList();
     final maxVal = entries.fold<int>(
       0,
@@ -183,7 +184,11 @@ class TrendBarChartCard extends StatelessWidget {
                                           ),
                                     ),
                                   const SizedBox(height: 4),
-                                  Container(
+                                  AnimatedContainer(
+                                    duration: disableMotion
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
                                     height: maxVal == 0
                                         ? 6
                                         : (entry.value / maxVal) * 96 + 4,
@@ -499,6 +504,8 @@ class _BreakdownRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
+    final clamped = fraction.clamp(0.0, 1.0);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
@@ -531,11 +538,24 @@ class _BreakdownRow extends StatelessWidget {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: fraction,
-                minHeight: 7,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
+              child: Container(
+                height: 7,
+                width: double.infinity,
+                color: theme.colorScheme.surfaceContainerHighest,
+                alignment: Alignment.centerLeft,
+                child: AnimatedFractionallySizedBox(
+                  duration: disableMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  widthFactor: clamped,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

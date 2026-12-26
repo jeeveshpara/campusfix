@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/design_tokens.dart';
 import '../../data/auth_gateway.dart';
+import 'auth_scaffold.dart';
 import 'forgot_password_screen.dart';
 import 'login_screen.dart';
-import 'role_landing_screen.dart';
 
 /// Dedicated administrator authentication page separated from the student
 /// sign-in flow. Verifies server-side `ADMIN` authorization immediately after

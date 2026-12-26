@@ -72,6 +72,9 @@ class _MyAppState extends State<MyApp> {
   late _LandingRoute _landingRoute;
   String? _campusSlug;
   int _initialStudentIndex = 0;
+  String? _initialSubmitCategory;
+  String? _pendingSubmitCategory;
+  String? _resolvedServerUrl;
   ThemeMode _themeMode = ThemeMode.system;
   Color? _campusSeedColor;
   bool _isStaffCache = false;
@@ -83,6 +86,9 @@ class _MyAppState extends State<MyApp> {
     _controller.addListener(_onControllerHeaderChange);
     _authGateway = widget.authGateway ?? ServerpodAuthGateway();
     _loadSavedThemeMode();
+    if (isClientInitialized) {
+      unawaited(_loadResolvedServerUrl());
+    }
     final rawPath = widget.initialRoutePath ?? (kIsWeb ? Uri.base.path : '');
     final segments = rawPath
         .split('/')
@@ -123,6 +129,8 @@ class _MyAppState extends State<MyApp> {
         (!widget.skipLanding && !_authGateway.isAuthenticated);
     if (_campusSlug != null && _campusSlug!.isNotEmpty) {
       unawaited(_controller.resolveActiveCampus(slug: _campusSlug));
+    } else if (widget.gateway != null || isClientInitialized) {
+      unawaited(_controller.resolveActiveCampus());
     }
     if (_authGateway.isAuthenticated) {
       _syncRoleAfterSessionRestore();
@@ -153,6 +161,15 @@ class _MyAppState extends State<MyApp> {
     if (parsed != _themeMode) {
       setState(() => _themeMode = parsed);
     }
+  }
+
+  Future<void> _loadResolvedServerUrl() async {
+    try {
+      final url = await serverUrl;
+      if (mounted && url.trim().isNotEmpty) {
+        setState(() => _resolvedServerUrl = url.trim());
+      }
+    } catch (_) {}
   }
 
   void _openCampusFromDirectory(String slug, _LandingRoute route) {
@@ -243,12 +260,17 @@ class _MyAppState extends State<MyApp> {
     AppRole requestedRole, {
     bool openSubmit = false,
   }) async {
+    final pendingCategory = _pendingSubmitCategory;
+    _pendingSubmitCategory = null;
     _controller.stopRealtimeUpdates();
     await _controller.loadIssues(targetRoleWhenVerified: requestedRole);
     if (!mounted) return;
     _updateWebUrl('/', replace: true);
     setState(() {
-      _initialStudentIndex = openSubmit && !_controller.isOperationsStaff
+      _initialSubmitCategory = pendingCategory;
+      _initialStudentIndex =
+          (openSubmit || pendingCategory != null) &&
+              !_controller.isOperationsStaff
           ? 1
           : 0;
       _landingRoute = _LandingRoute.home;
@@ -256,17 +278,40 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  void _enterWorkspace(AppRole role, {int studentIndex = 0}) {
+  void _enterWorkspace(
+    AppRole role, {
+    int studentIndex = 0,
+    String? submitCategory,
+  }) {
     final targetRole = (role == AppRole.admin || _controller.isOperationsStaff)
         ? AppRole.admin
         : AppRole.student;
     _controller.setRole(targetRole);
     _updateWebUrl('/', replace: true);
     setState(() {
+      _initialSubmitCategory = submitCategory;
       _initialStudentIndex = targetRole == AppRole.student ? studentIndex : 0;
       _landingRoute = _LandingRoute.home;
       _showLanding = false;
     });
+  }
+
+  void _handleOpenSubmitFromHome({String? category}) {
+    if (_authGateway.isAuthenticated) {
+      _enterWorkspace(
+        AppRole.student,
+        studentIndex: 1,
+        submitCategory: category,
+      );
+      return;
+    }
+    _pendingSubmitCategory = category;
+    _setLandingRoute(_LandingRoute.studentLogin);
+  }
+
+  void _handleOpenAdminCategoryFromHome(String category) {
+    _controller.applyQuickFilter(category: category);
+    _enterWorkspace(AppRole.admin);
   }
 
   Future<void> _handleUpdateName(String fullName) async {
@@ -279,6 +324,8 @@ class _MyAppState extends State<MyApp> {
     _controller.clearSession();
     if (!mounted) return;
     _campusSlug = null;
+    _pendingSubmitCategory = null;
+    _initialSubmitCategory = null;
     _updateWebUrl('/', replace: true);
     setState(() {
       _initialStudentIndex = 0;
@@ -288,7 +335,7 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _backToLanding() {
-    _campusSlug = null;
+    _campusSlug = _controller.currentProfile?.organizationSlug;
     _updateWebUrl('/', replace: true);
     setState(() {
       _initialStudentIndex = 0;
@@ -383,11 +430,16 @@ class _MyAppState extends State<MyApp> {
                 activeCampus: _controller.activeCampus,
                 onAuthenticated: _handleAuthenticated,
                 onEnterWorkspace: (role) => _enterWorkspace(role),
-                onOpenSubmitIssue: () =>
-                    _enterWorkspace(AppRole.student, studentIndex: 1),
-                onOpenStudentLogin: () =>
-                    _setLandingRoute(_LandingRoute.studentLogin),
+                onOpenSubmitIssue: ({category}) =>
+                    _handleOpenSubmitFromHome(category: category),
+                onOpenAdminCategory: _handleOpenAdminCategoryFromHome,
+                onOpenStudentLogin: () {
+                  _pendingSubmitCategory = null;
+                  _setLandingRoute(_LandingRoute.studentLogin);
+                },
                 onOpenRegister: () => _setLandingRoute(_LandingRoute.register),
+                onOpenForgotPassword: () =>
+                    _setLandingRoute(_LandingRoute.forgotPassword),
                 onOpenAdminLogin: () =>
                     _setLandingRoute(_LandingRoute.adminLogin),
                 onOpenCollegesDirectory: () =>
@@ -403,6 +455,10 @@ class _MyAppState extends State<MyApp> {
               controller: _controller,
               themeMode: _themeMode,
               initialStudentIndex: _initialStudentIndex,
+              initialSubmitCategory: _initialSubmitCategory,
+              serverAddressLabel:
+                  _resolvedServerUrl ??
+                  'Configured via assets/config.json / SERVER_URL',
               onThemeModeChanged: _setThemeMode,
               onBackToLanding: _backToLanding,
               onUpdateProfileName: _authGateway.isAuthenticated

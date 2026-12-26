@@ -6,7 +6,7 @@ import 'package:campusfix_client/campusfix_client.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
-import '../auth/role_landing_screen.dart';
+import '../auth/auth_scaffold.dart';
 
 /// Public 2-step College Onboarding page (`/college/register`) allowing an
 /// institution to verify its official administrator email via OTP, provision an

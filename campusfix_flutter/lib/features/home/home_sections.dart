@@ -1,10 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:campusfix_client/campusfix_client.dart';
 
 import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../core/widgets/motion_widgets.dart';
 
 /// Shared responsive section shell keeping vertical rhythm and max width uniform.
 class HomeSectionShell extends StatelessWidget {
@@ -108,53 +110,512 @@ class _SectionHeader extends StatelessWidget {
 }
 
 /// Subtle hover elevation card for Web/Desktop while staying crisp on mobile.
-class _HoverSurfaceCard extends StatefulWidget {
+class _HoverSurfaceCard extends StatelessWidget {
   const _HoverSurfaceCard({required this.child});
 
   final Widget child;
 
   @override
-  State<_HoverSurfaceCard> createState() => _HoverSurfaceCardState();
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return HoverLiftCard(
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      accentColor: AppTheme.primaryBlue,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: child,
+    );
+  }
 }
 
-class _HoverSurfaceCardState extends State<_HoverSurfaceCard> {
-  bool _hovered = false;
+/// App-style quick action launcher giving direct 1-tap access to every
+/// CampusFix workspace, portal, and multi-campus onboarding flow.
+class HomeAppLauncherSection extends StatelessWidget {
+  const HomeAppLauncherSection({
+    super.key,
+    required this.isAuthenticated,
+    required this.isVerifiedAdmin,
+    this.activeCampus,
+    required this.onPrimaryWorkspaceTap,
+    required this.onDashboardTap,
+    required this.onStudentSignInTap,
+    required this.onRegisterTap,
+    required this.onForgotPasswordTap,
+    required this.onAdminPortalTap,
+    required this.onCollegesTap,
+    required this.onRegisterCollegeTap,
+    required this.onExploreCategoriesTap,
+  });
+
+  final bool isAuthenticated;
+  final bool isVerifiedAdmin;
+  final TenantPublicConfig? activeCampus;
+  final VoidCallback onPrimaryWorkspaceTap;
+  final VoidCallback onDashboardTap;
+  final VoidCallback onStudentSignInTap;
+  final VoidCallback onRegisterTap;
+  final VoidCallback onForgotPasswordTap;
+  final VoidCallback onAdminPortalTap;
+  final VoidCallback onCollegesTap;
+  final VoidCallback onRegisterCollegeTap;
+  final VoidCallback onExploreCategoriesTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final baseBorder = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFE2E8F0);
-    final surface = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final campusName = activeCampus?.name.trim().isNotEmpty == true
+        ? activeCampus!.name.trim()
+        : 'CampusFix Main Campus';
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: _hovered
-                ? AppTheme.primaryBlue.withValues(alpha: 0.45)
-                : baseBorder,
-          ),
-          boxShadow: _hovered && !isDark
-              ? const [
-                  BoxShadow(
-                    color: Color(0x140F172A),
-                    blurRadius: 20,
-                    offset: Offset(0, 8),
-                  ),
-                ]
-              : AppShadows.card(theme.brightness),
+    final actions = <_AppLauncherItem>[
+      if (!isAuthenticated || !isVerifiedAdmin)
+        _AppLauncherItem(
+          icon: Icons.add_box_rounded,
+          color: AppTheme.primaryBlue,
+          title: 'Submit Complaint',
+          subtitle: 'Log classroom, Wi-Fi, water, or electrical issues',
+          badge: 'Quick Action',
+          onTap: onPrimaryWorkspaceTap,
         ),
-        child: widget.child,
+      if (!isAuthenticated || !isVerifiedAdmin)
+        _AppLauncherItem(
+          icon: Icons.history_rounded,
+          color: const Color(0xFF0891B2),
+          title: isAuthenticated
+              ? 'Student Dashboard'
+              : 'My Complaints & Tracking',
+          subtitle: 'Follow complaint status, upvotes & live updates',
+          badge: isAuthenticated ? 'Active' : 'Student',
+          onTap: isAuthenticated ? onDashboardTap : onStudentSignInTap,
+        ),
+      if (isAuthenticated && isVerifiedAdmin)
+        _AppLauncherItem(
+          icon: Icons.admin_panel_settings_rounded,
+          color: AppTheme.primaryBlue,
+          title: 'Operations Dashboard',
+          subtitle: 'Review queues, assign staff, SLA & analytics',
+          badge: 'Admin Active',
+          onTap: onDashboardTap,
+        ),
+      _AppLauncherItem(
+        icon: Icons.apartment_rounded,
+        color: const Color(0xFF7C3AED),
+        title: 'Connected Campuses',
+        subtitle: 'Active workspace: $campusName',
+        badge: 'Multi-Campus',
+        onTap: onCollegesTap,
+      ),
+      _AppLauncherItem(
+        icon: Icons.add_business_rounded,
+        color: const Color(0xFF059669),
+        title: 'Register Your College',
+        subtitle: 'Onboard a new campus portal in 2 OTP steps',
+        badge: 'Onboarding',
+        onTap: onRegisterCollegeTap,
+      ),
+      _AppLauncherItem(
+        icon: Icons.category_rounded,
+        color: const Color(0xFFD97706),
+        title: 'Browse Categories',
+        subtitle: 'Explore issue categories & campus buildings',
+        badge:
+            '${(activeCampus?.categories ?? IssueConstants.categories).length} Topics',
+        onTap: onExploreCategoriesTap,
+      ),
+      if (!isAuthenticated) ...[
+        _AppLauncherItem(
+          icon: Icons.person_add_alt_1_rounded,
+          color: const Color(0xFF2563EB),
+          title: 'Create Student Account',
+          subtitle: 'Verify your campus email and start reporting',
+          badge: 'New User',
+          onTap: onRegisterTap,
+        ),
+        _AppLauncherItem(
+          icon: Icons.shield_outlined,
+          color: const Color(0xFF0F172A),
+          title: 'Staff & Admin Portal',
+          subtitle: 'Dedicated login for verified campus operations staff',
+          badge: 'Restricted',
+          onTap: onAdminPortalTap,
+        ),
+        _AppLauncherItem(
+          icon: Icons.lock_reset_rounded,
+          color: const Color(0xFFDC2626),
+          title: 'Reset Password',
+          subtitle: 'Recover your student or staff account via email code',
+          badge: 'Support',
+          onTap: onForgotPasswordTap,
+        ),
+      ],
+    ];
+
+    return HomeSectionShell(
+      alternateBackground: true,
+      verticalPadding: 44,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _SectionHeader(
+            title: 'CampusFix App Hub',
+            description:
+                'Jump straight into reporting, tracking, connected campus portals, '
+                'or administration from one organized home screen.',
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 980
+                  ? 4
+                  : constraints.maxWidth >= 560
+                  ? 2
+                  : 1;
+              const spacing = 12.0;
+              final itemWidth =
+                  (constraints.maxWidth - (columns - 1) * spacing) / columns;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (final item in actions)
+                    SizedBox(
+                      width: itemWidth,
+                      child: _AppActionTile(item: item, isDark: isDark),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppLauncherItem {
+  const _AppLauncherItem({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String badge;
+  final VoidCallback onTap;
+}
+
+class _AppActionTile extends StatelessWidget {
+  const _AppActionTile({required this.item, required this.isDark});
+
+  final _AppLauncherItem item;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surface = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final effectiveColor = isDark && item.color == const Color(0xFF0F172A)
+        ? const Color(0xFF38BDF8)
+        : item.color;
+
+    return HoverLiftCard(
+      onTap: item.onTap,
+      backgroundColor: surface,
+      borderColor: border,
+      accentColor: effectiveColor,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: effectiveColor.withValues(
+                    alpha: isDark ? 0.2 : 0.1,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Icon(item.icon, color: effectiveColor, size: 20),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: effectiveColor.withValues(
+                    alpha: isDark ? 0.18 : 0.08,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  item.badge,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: effectiveColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 13,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Interactive Category & Campus Building directory section backed by active
+/// tenant configuration (with clean default fallbacks).
+class HomeCategoryDirectorySection extends StatelessWidget {
+  const HomeCategoryDirectorySection({
+    super.key,
+    this.activeCampus,
+    required this.isAuthenticated,
+    required this.isVerifiedAdmin,
+    required this.onCategoryTap,
+    required this.onBrowseCampuses,
+    required this.onRegisterCollege,
+  });
+
+  final TenantPublicConfig? activeCampus;
+  final bool isAuthenticated;
+  final bool isVerifiedAdmin;
+  final ValueChanged<String> onCategoryTap;
+  final VoidCallback onBrowseCampuses;
+  final VoidCallback onRegisterCollege;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final categories = (activeCampus?.categories.isNotEmpty ?? false)
+        ? activeCampus!.categories
+        : IssueConstants.categories;
+    final buildings = (activeCampus?.buildings.isNotEmpty ?? false)
+        ? activeCampus!.buildings
+        : const [
+            'Central Library',
+            'Block A',
+            'Block B',
+            'Hostel Block',
+            'Admin Annex',
+          ];
+    final campusName = activeCampus?.name.trim().isNotEmpty == true
+        ? activeCampus!.name.trim()
+        : 'CampusFix Main Campus';
+    final campusSlug = activeCampus?.slug.trim().isNotEmpty == true
+        ? activeCampus!.slug.trim()
+        : 'default';
+
+    return HomeSectionShell(
+      verticalPadding: 48,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionHeader(
+            title: 'Supported Categories & Campus Locations',
+            description: isVerifiedAdmin && isAuthenticated
+                ? 'Configured categories and campus buildings for $campusName (/c/$campusSlug).'
+                : 'Select a category below to report an issue for $campusName or switch campuses.',
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 900
+                  ? 3
+                  : constraints.maxWidth >= 520
+                  ? 2
+                  : 1;
+              const spacing = 12.0;
+              final tileW =
+                  (constraints.maxWidth - (cols - 1) * spacing) / cols;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (final category in categories)
+                    SizedBox(
+                      width: tileW,
+                      child: HoverLiftCard(
+                        onTap: () => onCategoryTap(category),
+                        borderRadius: AppRadius.md,
+                        backgroundColor: isDark
+                            ? const Color(0xFF1E293B)
+                            : Colors.white,
+                        borderColor: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                        accentColor: AppTheme.primaryBlue,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryBlue.withValues(
+                                  alpha: isDark ? 0.2 : 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm + 2,
+                                ),
+                              ),
+                              child: Icon(
+                                IssueConstants.categoryIcon(category),
+                                size: 18,
+                                color: isDark
+                                    ? const Color(0xFF93C5FD)
+                                    : AppTheme.primaryBlue,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    category,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    isVerifiedAdmin && isAuthenticated
+                                        ? 'View $category queue'
+                                        : 'Tap to start $category report',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 660),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Campus Locations — $campusName',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final building in buildings)
+                            Chip(
+                              avatar: const Icon(
+                                Icons.location_on_outlined,
+                                size: 15,
+                              ),
+                              label: Text(building),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onBrowseCampuses,
+                      icon: const Icon(Icons.apartment_rounded, size: 18),
+                      label: const Text('All Colleges'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: onRegisterCollege,
+                      icon: const Icon(Icons.add_business_rounded, size: 18),
+                      label: const Text('Onboard College'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -495,7 +956,7 @@ class HomeHowItWorksSection extends StatelessWidget {
   }
 }
 
-/// Section E: 10 implemented feature cards (only live capabilities).
+/// Section E: 12 implemented feature cards (all live M1-M11 capabilities).
 class HomeFeaturesSection extends StatelessWidget {
   const HomeFeaturesSection({super.key});
 
@@ -505,6 +966,24 @@ class HomeFeaturesSection extends StatelessWidget {
       title: 'Structured Issue Reporting',
       description:
           'Submit complaints with validated titles, descriptions, categories, building names, and optional room numbers.',
+    ),
+    (
+      icon: Icons.perm_media_outlined,
+      title: 'Photo & Video Attachments',
+      description:
+          'Attach compressed photos or short videos directly via signed Serverpod cloud storage uploads.',
+    ),
+    (
+      icon: Icons.notifications_active_outlined,
+      title: 'Real-Time Alerts & Streams',
+      description:
+          'Receive live WebSocket status updates plus configurable Email and Android push notifications.',
+    ),
+    (
+      icon: Icons.apartment_rounded,
+      title: 'Multi-Campus Organizations',
+      description:
+          'Run isolated college workspaces (`/c/<slug>`) with domain verification and OTP college onboarding.',
     ),
     (
       icon: Icons.history_rounded,
@@ -519,16 +998,22 @@ class HomeFeaturesSection extends StatelessWidget {
           'Follow every report across Pending, In Progress, and Resolved states or look up complaints directly by ID.',
     ),
     (
-      icon: Icons.category_outlined,
-      title: 'Issue Categories',
+      icon: Icons.speed_rounded,
+      title: 'Priority & SLA Monitoring',
       description:
-          'Classify problems cleanly under Wi-Fi, Electricity, Classroom, Water, Cleanliness, or Other.',
+          'Set Low to Urgent priorities with automated SLA response/resolution targets and escalation tracking.',
     ),
     (
-      icon: Icons.location_on_outlined,
-      title: 'Location-Based Reporting',
+      icon: Icons.account_tree_outlined,
+      title: 'Department Routing',
       description:
-          'Pinpoint the exact campus building and room so operations staff know where to inspect.',
+          'Auto-route complaints across IT/Network, Electrical, Housekeeping, and Civil Maintenance queues.',
+    ),
+    (
+      icon: Icons.thumb_up_alt_outlined,
+      title: 'Duplicate Hints & Upvotes',
+      description:
+          'Spot existing outages before submitting, upvote shared issues, and rate resolutions (1–5 stars).',
     ),
     (
       icon: Icons.dashboard_outlined,
@@ -538,21 +1023,9 @@ class HomeFeaturesSection extends StatelessWidget {
     ),
     (
       icon: Icons.assignment_ind_outlined,
-      title: 'Complaint Assignment',
+      title: 'Complaint Assignment & Remarks',
       description:
-          'Assign, reassign, or unassign issues across verified campus administrators.',
-    ),
-    (
-      icon: Icons.comment_outlined,
-      title: 'Resolution Remarks',
-      description:
-          'Add progress notes and enforce mandatory resolution remarks when closing an issue.',
-    ),
-    (
-      icon: Icons.receipt_long_outlined,
-      title: 'Activity History',
-      description:
-          'Review timestamped status changes and administrative audit trails recorded in PostgreSQL.',
+          'Assign technicians or admins, enforce mandatory closure remarks, and inspect full audit trails.',
     ),
     (
       icon: Icons.analytics_outlined,

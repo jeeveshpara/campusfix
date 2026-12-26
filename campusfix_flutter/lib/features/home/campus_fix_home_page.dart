@@ -9,6 +9,7 @@ import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
 import '../../data/auth_gateway.dart';
 import '../auth/admin_login_screen.dart';
+import '../auth/forgot_password_screen.dart';
 import '../auth/login_screen.dart';
 import '../auth/register_screen.dart';
 import 'college_register_screen.dart';
@@ -30,9 +31,11 @@ class CampusFixHomePage extends StatefulWidget {
     required this.onAuthenticated,
     required this.onEnterWorkspace,
     required this.onOpenSubmitIssue,
+    this.onOpenAdminCategory,
     this.onLogout,
     this.onOpenStudentLogin,
     this.onOpenRegister,
+    this.onOpenForgotPassword,
     this.onOpenAdminLogin,
     this.onOpenCollegesDirectory,
     this.onOpenCollegeRegister,
@@ -48,10 +51,12 @@ class CampusFixHomePage extends StatefulWidget {
   final Future<void> Function(AppRole requestedRole, {bool openSubmit})
   onAuthenticated;
   final ValueChanged<AppRole> onEnterWorkspace;
-  final VoidCallback onOpenSubmitIssue;
+  final void Function({String? category}) onOpenSubmitIssue;
+  final ValueChanged<String>? onOpenAdminCategory;
   final Future<void> Function()? onLogout;
   final VoidCallback? onOpenStudentLogin;
   final VoidCallback? onOpenRegister;
+  final VoidCallback? onOpenForgotPassword;
   final VoidCallback? onOpenAdminLogin;
   final VoidCallback? onOpenCollegesDirectory;
   final VoidCallback? onOpenCollegeRegister;
@@ -66,9 +71,12 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
   final _scrollController = ScrollController();
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  final _appHubKey = GlobalKey();
+  final _categoriesKey = GlobalKey();
   final _howItWorksKey = GlobalKey();
   final _featuresKey = GlobalKey();
   final _aboutKey = GlobalKey();
+  final int _mobileNavIndex = 0;
 
   @override
   void dispose() {
@@ -199,21 +207,30 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
       return;
     }
     SystemNavigator.routeInformationUpdated(uri: Uri(path: '/colleges'));
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/colleges'),
-        builder: (_) => CollegesDirectoryScreen(
-          authGateway: widget.authGateway,
-          onOpenCollegeRegister: _openCollegeRegister,
-          onOpenCampusPortal: (_) => Navigator.of(context).pop(),
-          onOpenCampusStudentRegister: (_) {
-            Navigator.of(context).pop();
-            _openRegister();
-          },
-          onBackToHome: () => Navigator.of(context).pop(),
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/colleges'),
+            builder: (_) => CollegesDirectoryScreen(
+              authGateway: widget.authGateway,
+              onOpenCollegeRegister: _openCollegeRegister,
+              onOpenCampusPortal: (_) => Navigator.of(context).pop(),
+              onOpenCampusStudentRegister: (_) {
+                Navigator.of(context).pop();
+                _openRegister();
+              },
+              onBackToHome: () => Navigator.of(context).pop(),
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            SystemNavigator.routeInformationUpdated(
+              uri: Uri(path: '/'),
+              replace: true,
+            );
+          }
+        });
   }
 
   void _openCollegeRegister() {
@@ -224,22 +241,31 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
     SystemNavigator.routeInformationUpdated(
       uri: Uri(path: '/college/register'),
     );
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/college/register'),
-        builder: (_) => CollegeRegisterScreen(
-          authGateway: widget.authGateway,
-          onCollegeProvisioned: () async {
-            await widget.onAuthenticated(AppRole.admin);
-            if (mounted && Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          },
-          onOpenCollegesDirectory: _openCollegesDirectory,
-          onBackToHome: () => Navigator.of(context).pop(),
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/college/register'),
+            builder: (_) => CollegeRegisterScreen(
+              authGateway: widget.authGateway,
+              onCollegeProvisioned: () async {
+                await widget.onAuthenticated(AppRole.admin);
+                if (mounted && Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+              },
+              onOpenCollegesDirectory: _openCollegesDirectory,
+              onBackToHome: () => Navigator.of(context).pop(),
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            SystemNavigator.routeInformationUpdated(
+              uri: Uri(path: '/'),
+              replace: true,
+            );
+          }
+        });
   }
 
   void _openRegister() {
@@ -297,13 +323,61 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
         });
   }
 
-  void _handlePrimaryWorkspaceAction() {
+  void _openForgotPassword() {
+    if (widget.isAuthenticated) {
+      _handleDashboardAction();
+      return;
+    }
+    if (widget.onOpenForgotPassword != null) {
+      widget.onOpenForgotPassword!();
+      return;
+    }
+    SystemNavigator.routeInformationUpdated(uri: Uri(path: '/forgot-password'));
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/forgot-password'),
+            builder: (_) => ForgotPasswordScreen(
+              authGateway: widget.authGateway,
+              onBackToSignIn: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+                _openStudentLogin();
+              },
+              onBackToHome: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            SystemNavigator.routeInformationUpdated(
+              uri: Uri(path: '/'),
+              replace: true,
+            );
+          }
+        });
+  }
+
+  void _handlePrimaryWorkspaceAction({String? category}) {
     if (widget.isAuthenticated) {
       if (_isStaff) {
-        widget.onEnterWorkspace(AppRole.admin);
+        if (category != null && widget.onOpenAdminCategory != null) {
+          widget.onOpenAdminCategory!(category);
+        } else {
+          widget.onEnterWorkspace(AppRole.admin);
+        }
       } else {
-        widget.onOpenSubmitIssue();
+        widget.onOpenSubmitIssue(category: category);
       }
+      return;
+    }
+    if (category != null) {
+      widget.onOpenSubmitIssue(category: category);
       return;
     }
     _openStudentLogin(openSubmitAfterAuth: true);
@@ -311,6 +385,160 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
 
   void _handleDashboardAction() {
     widget.onEnterWorkspace(_isStaff ? AppRole.admin : AppRole.student);
+  }
+
+  Future<void> _showMobileAccountSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final campusName = widget.activeCampus?.name.trim().isNotEmpty == true
+            ? widget.activeCampus!.name.trim()
+            : 'CampusFix Main Campus';
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.isAuthenticated
+                      ? 'Your CampusFix Workspace'
+                      : 'CampusFix Account & Portals',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Active campus: $campusName',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (!widget.isAuthenticated) ...[
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openStudentLogin();
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: const Text('Student Sign In'),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openRegister();
+                    },
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                    label: const Text('Create Student Account'),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openAdminLogin();
+                    },
+                    icon: const Icon(
+                      Icons.admin_panel_settings_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Administrator Sign In'),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openForgotPassword();
+                    },
+                    icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                    label: const Text('Reset Password'),
+                  ),
+                ] else ...[
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _handleDashboardAction();
+                    },
+                    icon: Icon(
+                      _isStaff
+                          ? Icons.admin_panel_settings_rounded
+                          : Icons.dashboard_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _isStaff
+                          ? 'Open Admin Dashboard'
+                          : 'Open Student Dashboard',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  if (widget.onLogout != null)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        widget.onLogout!();
+                      },
+                      icon: const Icon(Icons.logout_rounded, size: 18),
+                      label: const Text('Logout'),
+                    ),
+                ],
+                const Divider(height: AppSpacing.lg),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.apartment_rounded),
+                  title: const Text('Connected Colleges'),
+                  subtitle: const Text('Switch or view active campus portals'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openCollegesDirectory();
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.add_business_rounded),
+                  title: const Text('Register Your College'),
+                  subtitle: const Text('Launch a dedicated CampusFix portal'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openCollegeRegister();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _onMobileNavSelected(int index) {
+    switch (index) {
+      case 0:
+        _scrollToTop();
+        return;
+      case 1:
+        _handlePrimaryWorkspaceAction();
+        return;
+      case 2:
+        _openCollegesDirectory();
+        return;
+      case 3:
+        _showMobileAccountSheet();
+        return;
+    }
   }
 
   @override
@@ -321,15 +549,24 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
     final borderColor = isDark
         ? const Color(0xFF1E293B)
         : const Color(0xFFE2E8F0);
+    final isMobileShell = MediaQuery.sizeOf(context).width < 860;
+    final activeCampusName = widget.activeCampus?.name.trim().isNotEmpty == true
+        ? widget.activeCampus!.name.trim()
+        : 'CampusFix Main Campus';
 
     return Scaffold(
       key: _scaffoldKey,
       endDrawer: _HomeMobileDrawer(
         isAuthenticated: widget.isAuthenticated,
         isVerifiedAdmin: _isStaff,
+        activeCampusName: activeCampusName,
         onHomeTap: () {
           Navigator.of(context).pop();
           _scrollToTop();
+        },
+        onAppHubTap: () {
+          Navigator.of(context).pop();
+          _scrollToSection(_appHubKey);
         },
         onHowItWorksTap: () {
           Navigator.of(context).pop();
@@ -363,6 +600,10 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
               ? _handlePrimaryWorkspaceAction()
               : _openRegister();
         },
+        onForgotPasswordTap: () {
+          Navigator.of(context).pop();
+          _openForgotPassword();
+        },
         onAdminSignInTap: () {
           Navigator.of(context).pop();
           _openAdminLogin();
@@ -374,10 +615,54 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                 widget.onLogout!();
               },
       ),
+      bottomNavigationBar: isMobileShell
+          ? NavigationBar(
+              selectedIndex: _mobileNavIndex,
+              onDestinationSelected: _onMobileNavSelected,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    _isStaff
+                        ? Icons.admin_panel_settings_outlined
+                        : Icons.add_circle_outline_rounded,
+                  ),
+                  selectedIcon: Icon(
+                    _isStaff
+                        ? Icons.admin_panel_settings_rounded
+                        : Icons.add_circle_rounded,
+                  ),
+                  label: _isStaff ? 'Admin' : 'Report',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.apartment_outlined),
+                  selectedIcon: Icon(Icons.apartment_rounded),
+                  label: 'Campuses',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    widget.isAuthenticated
+                        ? Icons.dashboard_outlined
+                        : Icons.person_outline_rounded,
+                  ),
+                  selectedIcon: Icon(
+                    widget.isAuthenticated
+                        ? Icons.dashboard_rounded
+                        : Icons.person_rounded,
+                  ),
+                  label: widget.isAuthenticated ? 'Workspace' : 'Account',
+                ),
+              ],
+            )
+          : null,
       body: SafeArea(
         child: Column(
           children: [
-            // Sticky top SaaS navigation bar
+            // Sticky top app & navigation bar
             Container(
               height: 68,
               decoration: BoxDecoration(
@@ -390,8 +675,8 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                     maxWidth: AppTheme.maxContentWidth,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isMobileShell ? AppSpacing.md : AppSpacing.lg,
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -410,10 +695,32 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                               ),
                             ),
                             if (isDesktopNav) ...[
-                              const SizedBox(width: AppSpacing.xl),
+                              const SizedBox(width: AppSpacing.sm),
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.apartment_rounded,
+                                  size: 15,
+                                ),
+                                label: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 150,
+                                  ),
+                                  child: Text(
+                                    activeCampusName,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _openCollegesDirectory,
+                              ),
+                              const SizedBox(width: AppSpacing.md),
                               _NavLinkButton(
                                 label: 'Home',
                                 onPressed: _scrollToTop,
+                              ),
+                              _NavLinkButton(
+                                label: 'App Hub',
+                                onPressed: () => _scrollToSection(_appHubKey),
                               ),
                               _NavLinkButton(
                                 label: 'How It Works',
@@ -427,10 +734,6 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                               _NavLinkButton(
                                 label: 'About',
                                 onPressed: () => _scrollToSection(_aboutKey),
-                              ),
-                              _NavLinkButton(
-                                label: 'Colleges',
-                                onPressed: _openCollegesDirectory,
                               ),
                               const Spacer(),
                               IconButton(
@@ -446,6 +749,13 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                               ),
                               const SizedBox(width: AppSpacing.xs),
                               if (!widget.isAuthenticated) ...[
+                                IconButton(
+                                  tooltip: 'Administrator Portal',
+                                  onPressed: _openAdminLogin,
+                                  icon: const Icon(
+                                    Icons.admin_panel_settings_outlined,
+                                  ),
+                                ),
                                 TextButton(
                                   onPressed: () => _openStudentLogin(),
                                   child: const Text('Sign In'),
@@ -490,6 +800,16 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                               ),
                             ] else ...[
                               const Spacer(),
+                              TextButton(
+                                onPressed: widget.isAuthenticated
+                                    ? _handleDashboardAction
+                                    : () => _openStudentLogin(),
+                                child: Text(
+                                  widget.isAuthenticated
+                                      ? (_isStaff ? 'Admin' : 'Dashboard')
+                                      : 'Sign In',
+                                ),
+                              ),
                               IconButton(
                                 tooltip: widget.isDark
                                     ? 'Switch to light mode'
@@ -517,7 +837,7 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
               ),
             ),
 
-            // Scrollable landing sections
+            // Scrollable app homepage sections
             Expanded(
               child: SingleChildScrollView(
                 controller: _scrollController,
@@ -528,8 +848,40 @@ class _CampusFixHomePageState extends State<CampusFixHomePage> {
                       onReportIssue: _handlePrimaryWorkspaceAction,
                       onExploreHowItWorks: () =>
                           _scrollToSection(_howItWorksKey),
+                      onBrowseCampuses: _openCollegesDirectory,
+                      activeCampus: widget.activeCampus,
                       isAuthenticated: widget.isAuthenticated,
                       isVerifiedAdmin: _isStaff,
+                    ),
+                    KeyedSubtree(
+                      key: _appHubKey,
+                      child: HomeAppLauncherSection(
+                        isAuthenticated: widget.isAuthenticated,
+                        isVerifiedAdmin: _isStaff,
+                        activeCampus: widget.activeCampus,
+                        onPrimaryWorkspaceTap: _handlePrimaryWorkspaceAction,
+                        onDashboardTap: _handleDashboardAction,
+                        onStudentSignInTap: () => _openStudentLogin(),
+                        onRegisterTap: _openRegister,
+                        onForgotPasswordTap: _openForgotPassword,
+                        onAdminPortalTap: _openAdminLogin,
+                        onCollegesTap: _openCollegesDirectory,
+                        onRegisterCollegeTap: _openCollegeRegister,
+                        onExploreCategoriesTap: () =>
+                            _scrollToSection(_categoriesKey),
+                      ),
+                    ),
+                    KeyedSubtree(
+                      key: _categoriesKey,
+                      child: HomeCategoryDirectorySection(
+                        activeCampus: widget.activeCampus,
+                        isAuthenticated: widget.isAuthenticated,
+                        isVerifiedAdmin: _isStaff,
+                        onCategoryTap: (category) =>
+                            _handlePrimaryWorkspaceAction(category: category),
+                        onBrowseCampuses: _openCollegesDirectory,
+                        onRegisterCollege: _openCollegeRegister,
+                      ),
                     ),
                     const HomeBenefitsSection(),
                     KeyedSubtree(
@@ -617,7 +969,9 @@ class _HomeMobileDrawer extends StatelessWidget {
   const _HomeMobileDrawer({
     required this.isAuthenticated,
     required this.isVerifiedAdmin,
+    required this.activeCampusName,
     required this.onHomeTap,
+    required this.onAppHubTap,
     required this.onHowItWorksTap,
     required this.onFeaturesTap,
     required this.onAboutTap,
@@ -625,13 +979,16 @@ class _HomeMobileDrawer extends StatelessWidget {
     this.onRegisterCollegeTap,
     required this.onSignInTap,
     required this.onGetStartedTap,
+    required this.onForgotPasswordTap,
     required this.onAdminSignInTap,
     this.onLogoutTap,
   });
 
   final bool isAuthenticated;
   final bool isVerifiedAdmin;
+  final String activeCampusName;
   final VoidCallback onHomeTap;
+  final VoidCallback onAppHubTap;
   final VoidCallback onHowItWorksTap;
   final VoidCallback onFeaturesTap;
   final VoidCallback onAboutTap;
@@ -639,11 +996,13 @@ class _HomeMobileDrawer extends StatelessWidget {
   final VoidCallback? onRegisterCollegeTap;
   final VoidCallback onSignInTap;
   final VoidCallback onGetStartedTap;
+  final VoidCallback onForgotPasswordTap;
   final VoidCallback onAdminSignInTap;
   final VoidCallback? onLogoutTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Drawer(
       child: SafeArea(
         child: ListView(
@@ -653,12 +1012,36 @@ class _HomeMobileDrawer extends StatelessWidget {
               padding: EdgeInsets.all(AppSpacing.sm),
               child: CampusFixLogo(showSubtitle: true, iconSize: 34),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                children: [
+                  const Icon(Icons.apartment_rounded, size: 15),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      activeCampusName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: AppSpacing.sm),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.home_outlined),
               title: const Text('Home'),
               onTap: onHomeTap,
+            ),
+            ListTile(
+              leading: const Icon(Icons.apps_rounded),
+              title: const Text('App Hub'),
+              onTap: onAppHubTap,
             ),
             ListTile(
               leading: const Icon(Icons.timeline_rounded),
@@ -704,6 +1087,12 @@ class _HomeMobileDrawer extends StatelessWidget {
                 onPressed: onSignInTap,
                 icon: const Icon(Icons.login_rounded, size: 18),
                 label: const Text('Sign In'),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              TextButton.icon(
+                onPressed: onForgotPasswordTap,
+                icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                label: const Text('Reset Password'),
               ),
               const SizedBox(height: AppSpacing.xs),
               TextButton.icon(

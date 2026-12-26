@@ -6,6 +6,7 @@ import '../../core/constants/issue_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/brand_widgets.dart';
+import '../../core/widgets/motion_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../../state/campus_issue_controller.dart';
 import '../admin/admin_campuses_screen.dart';
@@ -48,6 +49,7 @@ class CampusFixShell extends StatefulWidget {
     required this.onThemeModeChanged,
     required this.onBackToLanding,
     this.initialStudentIndex = 0,
+    this.initialSubmitCategory,
     this.onUpdateProfileName,
     this.onLogout,
     this.serverAddressLabel = 'Configured via assets/config.json / SERVER_URL',
@@ -58,6 +60,7 @@ class CampusFixShell extends StatefulWidget {
   final ValueChanged<ThemeMode> onThemeModeChanged;
   final VoidCallback onBackToLanding;
   final int initialStudentIndex;
+  final String? initialSubmitCategory;
   final Future<void> Function(String fullName)? onUpdateProfileName;
   final Future<void> Function({bool allDevices})? onLogout;
   final String serverAddressLabel;
@@ -547,7 +550,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ),
                       ),
                     )
-                  : IndexedStack(
+                  : AnimatedFadeIndexedStack(
                       index: currentIndex,
                       children: isTechnician && !isVerifiedAdmin
                           ? [
@@ -667,7 +670,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ),
                       ),
                     )
-                  : IndexedStack(
+                  : AnimatedFadeIndexedStack(
                       index: _studentIndex,
                       children: [
                         StudentDashboardScreen(
@@ -678,6 +681,7 @@ class _CampusFixShellState extends State<CampusFixShell> {
                         ),
                         SubmitIssueScreen(
                           controller: widget.controller,
+                          initialCategory: widget.initialSubmitCategory,
                           onSubmitted: _openIssueDetail,
                         ),
                         StudentHistoryScreen(
@@ -1157,35 +1161,46 @@ class _SidebarTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
 
-    return Material(
-      color: selected
-          ? scheme.primaryContainer.withValues(alpha: 0.75)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
+    return AnimatedContainer(
+      duration: disableMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: selected
+            ? scheme.primaryContainer.withValues(alpha: 0.75)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Row(
-            children: [
-              Icon(
-                selected ? item.selectedIcon : item.icon,
-                size: 20,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  item.label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? scheme.primary : scheme.onSurface,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? item.selectedIcon : item.icon,
+                  size: 20,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item.label,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? scheme.primary : scheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1227,6 +1242,7 @@ class _DesktopTopBar extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isAdmin = role == AppRole.admin;
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       height: 68,
@@ -1239,7 +1255,16 @@ class _DesktopTopBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: theme.textTheme.titleLarge),
+                AnimatedSwitcher(
+                  duration: disableMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  child: Text(
+                    title,
+                    key: ValueKey(title),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
                 Text(
                   isAdmin ? 'Operations workspace' : 'Student workspace',
                   style: theme.textTheme.bodySmall,
